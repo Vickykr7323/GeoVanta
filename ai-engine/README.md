@@ -41,6 +41,11 @@ Request body:
 {
   "red_url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/approved-scene/red.tif",
   "nir_url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/approved-scene/nir.tif",
+  "scl_url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/approved-scene/scl.tif",
+  "red_scale": 0.0001,
+  "red_offset": 0,
+  "nir_scale": 0.0001,
+  "nir_offset": 0,
   "geometry": {
     "type": "Polygon",
     "coordinates": [[[85.10, 25.58], [85.12, 25.58], [85.12, 25.60], [85.10, 25.60], [85.10, 25.58]]]
@@ -48,7 +53,7 @@ Request body:
 }
 ```
 
-The endpoint validates the internal key, restricts raster URLs to the configured public Sentinel COG host, validates WGS84 polygon geometry, clips both bands to the region, checks band alignment, calculates NDVI and returns summary statistics plus a small PNG preview encoded as base64.
+The endpoint validates the internal key, restricts raster URLs to the configured public Sentinel COG host, validates WGS84 polygon geometry, clips red/NIR/SCL to the region, aligns SCL to the red grid with nearest-neighbour resampling, applies SCL quality masking, calculates NDVI and returns summary statistics, indicative class percentages, preview coordinates and a small PNG preview encoded as base64. Calibration values are illustrative; the Express API passes actual STAC raster:bands scale/offset metadata when available.
 
 ## Security and processing limits
 
@@ -58,8 +63,8 @@ The endpoint validates the internal key, restricts raster URLs to the configured
 - Region area is capped at 4 square degrees and output at 4 million pixels.
 - Remote reads have a 20-second GDAL timeout and one retry.
 - No arbitrary file paths, user-selected URLs, or local file URLs are accepted.
-- Cloud/shadow masking, resampling, persistent GeoTIFF outputs, job queues and automated integration tests are not included yet.
+- SCL-based cloud/shadow/quality masking and nearest-neighbour SCL alignment are included. Red/NIR grid mismatch handling, persistent GeoTIFF outputs, job queues and automated integration tests are not included yet.
 
 ## Scientific limitations
 
-NDVI is computed as `(NIR - Red) / (NIR + Red)`. The service uses scale/offset metadata exposed by Rasterio when present. Sentinel-2 processing-baseline offsets and provider-specific asset conventions must be validated against the actual STAC item and asset metadata before treating results as production-grade. Cloud and shadow pixels can bias the statistics because quality masking is not yet implemented.
+NDVI is computed as `(NIR - Red) / (NIR + Red)`. The service uses scale/offset metadata exposed by Rasterio when present. Sentinel-2 processing-baseline offsets and provider-specific asset conventions must be validated against the actual STAC item and asset metadata before treating results as production-grade. SCL quality masking reduces cloud/shadow contamination, but classification errors and other atmospheric effects can remain.
