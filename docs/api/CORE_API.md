@@ -117,7 +117,7 @@ Supported categories: `environment`, `infrastructure`, `land-use`, `hazard`, `ot
 
 ## Not yet implemented
 
-File uploads and raster processing, spatial search endpoints, team workspaces, organization membership, object-level sharing, API keys, AI inference, Swagger/OpenAPI generation, and automated integration tests remain future milestones.
+Full-resolution raster uploads/exports, object storage, advanced spatial search, team workspaces, organization membership, object-level sharing, API keys, broader AI inference, Swagger/OpenAPI generation, and automated integration tests remain future milestones.
 
 
 ## Spatial analysis
