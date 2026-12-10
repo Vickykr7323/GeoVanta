@@ -3,6 +3,7 @@ import Project from "../models/Project.js";
 import GeoRegion from "../models/GeoRegion.js";
 import Dataset from "../models/Dataset.js";
 import Observation from "../models/Observation.js";
+import SatelliteAnalysis from "../models/SatelliteAnalysis.js";
 
 const validId = (id) => mongoose.isValidObjectId(id);
 
@@ -76,8 +77,9 @@ export async function deleteProject(req, res, next) {
     await Promise.all([
       GeoRegion.deleteMany({ project: project._id, owner: req.user._id }),
       Dataset.deleteMany({ project: project._id, owner: req.user._id }),
-      Observation.deleteMany({ project: project._id, owner: req.user._id })
+      Observation.deleteMany({ project: project._id, owner: req.user._id }),
+      SatelliteAnalysis.deleteMany({ project: project._id, owner: req.user._id })
     ]);
-    res.json({ success: true, message: "Project and its associated records were deleted." });
+    res.json({ success: true, message: "Project and its associated records, including satellite analyses, were deleted." });
   } catch (error) { next(error); }
 }
