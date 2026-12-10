@@ -118,3 +118,88 @@ Supported categories: `environment`, `infrastructure`, `land-use`, `hazard`, `ot
 ## Not yet implemented
 
 File uploads and raster processing, spatial search endpoints, team workspaces, organization membership, object-level sharing, API keys, AI inference, Swagger/OpenAPI generation, and automated integration tests remain future milestones.
+
+
+## Spatial analysis
+
+All endpoints below are authenticated and scoped to the signed-in user's project.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /projects/:projectId/spatial/observations-in-region?regionId=:regionId | Find observations inside a saved polygon |
+| GET | /projects/:projectId/spatial/intersecting-regions?regionId=:regionId | Find saved polygons that intersect a selected polygon |
+| GET | /projects/:projectId/spatial/nearest-observations?lng=:lng&lat=:lat | Find nearest observations |
+| POST | /projects/:projectId/spatial/measure-area | Calculate Polygon/MultiPolygon area |
+| POST | /projects/:projectId/spatial/measure-distance | Calculate great-circle distance between two points |
+
+### Observations inside a region
+
+```http
+GET /api/v1/projects/PROJECT_ID/spatial/observations-in-region?regionId=REGION_ID&limit=100
+Authorization: Bearer <accessToken>
+```
+
+The region must be a Polygon or MultiPolygon. MongoDB applies `$geoWithin` to observation Point locations.
+
+### Intersecting regions
+
+```http
+GET /api/v1/projects/PROJECT_ID/spatial/intersecting-regions?regionId=REGION_ID
+Authorization: Bearer <accessToken>
+```
+
+Uses MongoDB `$geoIntersects` and returns other saved regions in the same project that intersect the selected polygon.
+
+### Nearest observations
+
+```http
+GET /api/v1/projects/PROJECT_ID/spatial/nearest-observations?lng=85.1376&lat=25.5941&maxDistance=5000&limit=20
+Authorization: Bearer <accessToken>
+```
+
+- `lng` and `lat` are WGS84 longitude/latitude.
+- `maxDistance` is in meters and is capped at 100,000.
+- `limit` is capped at 100.
+- MongoDB `$geoNear` returns `distanceMeters` with each observation.
+
+### Area measurement
+
+```http
+POST /api/v1/projects/PROJECT_ID/spatial/measure-area
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+      [85.10, 25.60],
+      [85.20, 25.60],
+      [85.20, 25.70],
+      [85.10, 25.70],
+      [85.10, 25.60]
+    ]]
+  }
+}
+```
+
+Returns square meters, square kilometers and hectares. Area is calculated using Turf.js. This is a spherical geospatial estimate; it is not a cadastral/legal survey.
+
+### Point-to-point distance
+
+```http
+POST /api/v1/projects/PROJECT_ID/spatial/measure-distance
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "from": [85.1376, 25.5941],
+  "to": [85.20, 25.65]
+}
+```
+
+Returns meters and kilometers using Turf.js great-circle distance. The endpoint is project-authenticated to keep the analysis API within the workspace security boundary, although the calculation itself uses only the supplied coordinates.
+
+### Spatial query notes
+
+MongoDB geospatial queries depend on the `2dsphere` indexes on `GeoRegion.geometry` and `Observation.location`. Ensure indexes have been created in the active database before testing these endpoints.
