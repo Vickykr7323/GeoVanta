@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from rasterio.errors import WindowError
 from rasterio.features import geometry_window
 from rasterio.mask import mask
-from rasterio.warp import transform_geom
+from rasterio.warp import Resampling, reproject, transform_bounds, transform_geom
+from rasterio.transform import array_bounds
 from shapely.geometry import shape
 from shapely.validation import explain_validity
 
@@ -42,6 +43,11 @@ MAX_GEOMETRY_AREA_DEGREES = 4.0
 class NdviPreviewRequest(BaseModel):
     red_url: str = Field(min_length=1, max_length=2048)
     nir_url: str = Field(min_length=1, max_length=2048)
+    scl_url: str = Field(min_length=1, max_length=2048)
+    red_scale: float | None = None
+    red_offset: float | None = None
+    nir_scale: float | None = None
+    nir_offset: float | None = None
     geometry: dict
 
 
@@ -103,7 +109,7 @@ def open_remote_band(url: str):
         raise
 
 
-def read_clipped_band(url: str, geometry: dict):
+def read_clipped_band(url: str, geometry: dict, scale_override=None, offset_override=None):
     env, dataset = open_remote_band(url)
     try:
         if dataset.crs is None:
@@ -120,27 +126,92 @@ def read_clipped_band(url: str, geometry: dict):
             raise HTTPException(status_code=413, detail="Selected region is too large for an interactive preview.")
         data, transform = mask(dataset, [projected_geometry], crop=True, filled=False, indexes=1)
         values = np.asarray(data, dtype=np.float32)
-        scale = float(dataset.scales[0]) if dataset.scales else 1.0
-        offset = float(dataset.offsets[0]) if dataset.offsets else 0.0
-        values = values * scale + offset
+        metadata_scale = float(dataset.scales[0]) if dataset.scales else 1.0
+        metadata_offset = float(dataset.offsets[0]) if dataset.offsets else 0.0
+        scale = scale_override if scale_override is not None else metadata_scale
+        offset = offset_override if offset_override is not None else metadata_offset
+        if not np.isfinite(scale) or not np.isfinite(offset):
+            raise HTTPException(status_code=422, detail="Band reflectance scale/offset metadata is invalid.")
+        values = values * float(scale) + float(offset)
         return values, np.ma.getmaskarray(data), dataset.nodata, transform, dataset.crs.to_string()
     finally:
         dataset.close()
         env.__exit__(None, None, None)
 
 
+
+def read_scl_on_grid(url: str, geometry: dict, target_shape, target_transform, target_crs):
+    env, dataset = open_remote_band(url)
+    try:
+        if dataset.crs is None:
+            raise HTTPException(status_code=422, detail="SCL asset has no coordinate reference system.")
+        projected_geometry = transform_geom("EPSG:4326", dataset.crs, geometry, precision=6)
+        try:
+            window = geometry_window(dataset, [projected_geometry]).round_offsets().round_lengths()
+        except WindowError as exc:
+            raise HTTPException(status_code=422, detail="The selected region does not overlap the SCL asset.") from exc
+        if window.width <= 0 or window.height <= 0 or window.width * window.height > MAX_PIXELS:
+            raise HTTPException(status_code=413, detail="SCL crop is empty or too large for an interactive preview.")
+        clipped, scl_transform = mask(dataset, [projected_geometry], crop=True, filled=True, indexes=1)
+        destination = np.zeros(target_shape, dtype=np.uint8)
+        reproject(
+            source=np.asarray(clipped, dtype=np.uint8),
+            destination=destination,
+            src_transform=scl_transform,
+            src_crs=dataset.crs,
+            src_nodata=dataset.nodata,
+            dst_transform=target_transform,
+            dst_crs=target_crs,
+            dst_nodata=0,
+            resampling=Resampling.nearest,
+        )
+        return destination
+    finally:
+        dataset.close()
+        env.__exit__(None, None, None)
+
+
+def classify_ndvi(values: np.ndarray):
+    # Indicative display ranges; ecological thresholds vary by region and season.
+    ranges = [
+        ("water_or_negative", "Water / negative", -1.0, 0.0, "#2864a5"),
+        ("very_low", "Very low / bare", 0.0, 0.2, "#c7b58b"),
+        ("sparse", "Sparse vegetation", 0.2, 0.4, "#d8df72"),
+        ("moderate", "Moderate vegetation", 0.4, 0.6, "#83c95b"),
+        ("dense", "Dense vegetation", 0.6, 1.000001, "#238443"),
+    ]
+    total = max(int(values.size), 1)
+    result = []
+    for key, label, lower, upper, color in ranges:
+        count = int(np.count_nonzero((values >= lower) & (values < upper)))
+        result.append({
+            "key": key, "label": label, "minimum": lower,
+            "maximum": 1.0 if upper > 1 else upper,
+            "pixelCount": count, "percentage": round(count * 100.0 / total, 2),
+            "color": color,
+        })
+    return result
+
+
 def make_preview(ndvi: np.ndarray, valid: np.ndarray) -> str:
-    # Compact visual preview only; numerical outputs remain the source of truth.
-    clipped = np.clip((ndvi + 1.0) / 2.0, 0.0, 1.0)
-    red = np.clip(255 * (1.0 - clipped), 0, 255)
-    green = np.clip(255 * clipped, 0, 255)
-    blue = np.full_like(red, 40)
-    rgba = np.stack([red, green, blue, np.where(valid, 255, 0)], axis=-1).astype(np.uint8)
+    rgba = np.zeros((*ndvi.shape, 4), dtype=np.uint8)
+    palette = [
+        (-1.0, 0.0, (40, 100, 165)),
+        (0.0, 0.2, (199, 181, 139)),
+        (0.2, 0.4, (216, 223, 114)),
+        (0.4, 0.6, (131, 201, 91)),
+        (0.6, 1.000001, (35, 132, 67)),
+    ]
+    for lower, upper, color in palette:
+        selected = valid & (ndvi >= lower) & (ndvi < upper)
+        rgba[selected, :3] = color
+        rgba[selected, 3] = 255
     image = Image.fromarray(rgba, mode="RGBA")
     image.thumbnail((512, 512))
     output = io.BytesIO()
     image.save(output, format="PNG", optimize=True)
     return base64.b64encode(output.getvalue()).decode("ascii")
+
 
 
 @app.get("/")
@@ -166,28 +237,48 @@ async def ndvi_preview(
     require_internal_key(x_geovanta_internal_key)
     red_url = validate_raster_url(payload.red_url)
     nir_url = validate_raster_url(payload.nir_url)
+    scl_url = validate_raster_url(payload.scl_url)
     geometry = validate_geometry(payload.geometry)
 
     try:
-        red, red_mask, _, red_transform, red_crs = read_clipped_band(red_url, geometry)
-        nir, nir_mask, _, nir_transform, nir_crs = read_clipped_band(nir_url, geometry)
+        red, red_mask, _, red_transform, red_crs = read_clipped_band(
+            red_url, geometry, payload.red_scale, payload.red_offset
+        )
+        nir, nir_mask, _, nir_transform, nir_crs = read_clipped_band(
+            nir_url, geometry, payload.nir_scale, payload.nir_offset
+        )
+        scl = read_scl_on_grid(scl_url, geometry, red.shape, red_transform, red_crs)
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Unable to read the selected satellite raster assets.") from exc
+        raise HTTPException(status_code=502, detail="Unable to read the selected Sentinel-2 raster assets.") from exc
 
     if red.shape != nir.shape or red_transform != nir_transform or red_crs != nir_crs:
         raise HTTPException(status_code=422, detail="Red and NIR assets are not aligned. A resampling workflow is required.")
 
     denominator = nir + red
-    valid = ~(red_mask | nir_mask) & np.isfinite(red) & np.isfinite(nir) & (np.abs(denominator) > 1e-8)
+    # SCL: no-data, defective, dark/shadow, unclassified, cloud and snow classes.
+    masked_scl_classes = np.isin(scl, [0, 1, 2, 3, 7, 8, 9, 10, 11])
+    valid = (
+        ~(red_mask | nir_mask)
+        & ~masked_scl_classes
+        & np.isfinite(red)
+        & np.isfinite(nir)
+        & (np.abs(denominator) > 1e-8)
+    )
     if not np.any(valid):
-        raise HTTPException(status_code=422, detail="No valid overlapping pixels were found inside this region.")
+        raise HTTPException(status_code=422, detail="No valid cloud-free overlapping pixels were found inside this region.")
 
     ndvi = np.zeros(red.shape, dtype=np.float32)
     ndvi[valid] = (nir[valid] - red[valid]) / denominator[valid]
     ndvi = np.clip(ndvi, -1.0, 1.0)
     values = ndvi[valid]
+    class_summary = classify_ndvi(values)
+    left, bottom, right, top = array_bounds(ndvi.shape[0], ndvi.shape[1], red_transform)
+    west, south, east, north = transform_bounds(red_crs, "EPSG:4326", left, bottom, right, top, densify_pts=21)
+    preview_coordinates = [[west, north], [east, north], [east, south], [west, south]]
+    cloud_masked_count = int(np.count_nonzero(masked_scl_classes))
+
 
     return {
         "success": True,
@@ -199,16 +290,21 @@ async def ndvi_preview(
             "mean": round(float(np.mean(values)), 4),
             "median": round(float(np.median(values)), 4),
             "validPixelCount": int(values.size),
+            "cloudAndQualityMaskedPixelCount": cloud_masked_count,
+            "validPixelPercentage": round(float(values.size * 100.0 / ndvi.size), 2),
             "width": int(ndvi.shape[1]),
             "height": int(ndvi.shape[0]),
             "crs": red_crs,
+            "previewCoordinates": preview_coordinates,
+            "classification": class_summary,
+            "classThresholdNote": "Display thresholds are indicative and should be interpreted in local ecological and seasonal context.",
             "previewPngBase64": make_preview(ndvi, valid),
             "generatedAt": datetime.now(timezone.utc).isoformat(),
             "limitations": [
-                "Preview is clipped to the supplied region and is not a downloadable analysis raster.",
-                "Cloud and shadow masking is not included in this first processing milestone.",
-                "Reflectance scale and offset use raster band metadata when available; provider-specific processing baselines must be verified.",
-                "The result is an exploratory indicator, not a field measurement."
+                "SCL masking excludes no-data, defective, dark/shadow, unclassified, cloud and snow classes; classification errors can remain.",
+                "SCL is resampled to the red-band grid using nearest-neighbour interpolation.",
+                "Reflectance scale and offset are taken from STAC raster:bands metadata when provided, otherwise raster metadata.",
+                "The result is an exploratory indicator, not a field measurement or downloadable analysis raster."
             ]
         }
     }
