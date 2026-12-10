@@ -67,6 +67,9 @@ export default function GeoExplorer({ accessToken }) {
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteResults, setSatelliteResults] = useState([]);
   const [satelliteMessage, setSatelliteMessage] = useState("");
+  const [ndviLoadingScene, setNdviLoadingScene] = useState("");
+  const [ndviResult, setNdviResult] = useState(null);
+  const [ndviMessage, setNdviMessage] = useState("");
 
   const refreshRegions = useCallback(async (id) => {
     if (!id) { setRegions([]); return; }
@@ -227,9 +230,29 @@ export default function GeoExplorer({ accessToken }) {
     finally { setAnalysisLoading(false); }
   }
 
+  async function runNdvi(sceneId) {
+    if (!projectId || !analysisRegionId) { setError("Select a project and saved region first."); return; }
+    setNdviLoadingScene(sceneId);
+    setNdviResult(null);
+    setNdviMessage("");
+    setError("");
+    try {
+      const result = await geoApi.createNdviPreview(accessToken, projectId, {
+        regionId: analysisRegionId,
+        sceneId
+      });
+      setNdviResult(result.data);
+      setNdviMessage("NDVI preview generated successfully.");
+    } catch (err) {
+      setNdviMessage(err.message);
+    } finally {
+      setNdviLoadingScene("");
+    }
+  }
+
   async function searchSatellite() {
     if (!projectId || !analysisRegionId) { setError("Select a project and saved polygon region first."); return; }
-    setSatelliteLoading(true); setError(""); setSatelliteMessage(""); setSatelliteResults([]);
+    setSatelliteLoading(true); setError(""); setSatelliteMessage(""); setSatelliteResults([]); setNdviResult(null); setNdviMessage("");
     try {
       const result = await geoApi.searchSatelliteScenes(accessToken, projectId, {
         regionId: analysisRegionId,
@@ -364,10 +387,30 @@ export default function GeoExplorer({ accessToken }) {
             <details><summary>Available assets ({scene.assets.length})</summary>
               <ul>{scene.assets.slice(0, 12).map((asset) => <li key={asset.key}>{asset.href ? <a href={asset.href} target="_blank" rel="noreferrer">{asset.title}</a> : asset.title}</li>)}</ul>
             </details>
+            <button type="button" className="ndvi-run-button" disabled={Boolean(ndviLoadingScene)} onClick={() => runNdvi(scene.id)}>
+              {ndviLoadingScene === scene.id ? "Calculating NDVI…" : "Calculate NDVI"}
+            </button>
           </div>
         </article>)}
       </div>}
       {satelliteMessage && satelliteResults.length === 0 && <p className="satellite-empty">No matching scenes. Try a wider date range or a higher cloud-cover threshold.</p>}
+      {ndviMessage && <p className="satellite-result-message" role="status">{ndviMessage}</p>}
+      {ndviResult && <section className="ndvi-result-panel">
+        <div>
+          <p className="panel-kicker">TERRAVISION · VEGETATION INDEX</p>
+          <h3>NDVI analysis result</h3>
+          <p>{ndviResult.region?.name || "Selected region"} · {ndviResult.sceneDate ? new Date(ndviResult.sceneDate).toLocaleDateString() : ndviResult.sceneId}</p>
+        </div>
+        <div className="ndvi-stat-grid">
+          <div><span>MINIMUM</span><strong>{ndviResult.minimum}</strong></div>
+          <div><span>MAXIMUM</span><strong>{ndviResult.maximum}</strong></div>
+          <div><span>MEAN</span><strong>{ndviResult.mean}</strong></div>
+          <div><span>MEDIAN</span><strong>{ndviResult.median}</strong></div>
+          <div><span>VALID PIXELS</span><strong>{Number(ndviResult.validPixelCount).toLocaleString()}</strong></div>
+        </div>
+        {ndviResult.previewPngBase64 && <img className="ndvi-preview-image" src={`data:image/png;base64,${ndviResult.previewPngBase64}`} alt="NDVI preview clipped to the selected region" />}
+        <p className="satellite-disclaimer">Exploratory preview only. Cloud and shadow masking is not included; review the processing limitations before interpreting values.</p>
+      </section>}
       <p className="satellite-disclaimer">Catalog metadata and asset links only. This milestone does not download or process raster imagery yet. Data availability and access depend on the catalog provider.</p>
     </section>
     <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB spatial queries · STAC satellite catalog</span></div>
