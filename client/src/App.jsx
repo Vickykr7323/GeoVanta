@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import StatCard from "./components/StatCard.jsx";
 import MapPreview from "./components/MapPreview.jsx";
 import RiskOverview from "./components/RiskOverview.jsx";
 import ServiceHealth from "./components/ServiceHealth.jsx";
+import AuthPage from "./components/AuthPage.jsx";
+import { authApi } from "./services/auth.js";
 
 function DashboardContent() {
   return <>
@@ -39,13 +41,37 @@ function Placeholder({ section }) {
   return <div className="coming-soon panel"><span className="coming-icon">✧</span><p className="panel-kicker">GEOVANTA WORKSPACE</p><h2>{section}</h2><p>{descriptions[section] || "This workspace is being prepared."}</p><span className="coming-label">PLANNED MODULE · NOT YET IMPLEMENTED</span></div>;
 }
 
+function AuthLoading() {
+  return <main className="auth-loading"><span className="brand-mark">G</span><p>Restoring your secure session…</p></main>;
+}
+
 export default function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [session, setSession] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let activeRequest = true;
+    authApi.refresh()
+      .then((payload) => { if (activeRequest) setSession(payload); })
+      .catch(() => { if (activeRequest) setSession(null); })
+      .finally(() => { if (activeRequest) setCheckingSession(false); });
+    return () => { activeRequest = false; };
+  }, []);
+
+  async function handleLogout() {
+    try { await authApi.logout(); }
+    finally { setSession(null); setActive("Overview"); }
+  }
+
+  if (checkingSession) return <AuthLoading />;
+  if (!session?.accessToken) return <AuthPage onAuthenticated={setSession} />;
+
   return <div className="app-shell">
     <Sidebar active={active} onNavigate={setActive} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     <main className="app-main">
-      <Topbar active={active} onMenu={() => setSidebarOpen(true)} />
+      <Topbar active={active} onMenu={() => setSidebarOpen(true)} onLogout={handleLogout} user={session.user} />
       <div className="content-wrap">
         {active === "Overview" ? <DashboardContent /> : <Placeholder section={active} />}
       </div>
