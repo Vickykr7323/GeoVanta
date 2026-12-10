@@ -58,6 +58,9 @@ export default function GeoExplorer({ accessToken }) {
   const [draftCount, setDraftCount] = useState(0);
   const [mapTheme, setMapTheme] = useState("streets");
   const [saving, setSaving] = useState(false);
+  const [analysisRegionId, setAnalysisRegionId] = useState("");
+  const [analysisSummary, setAnalysisSummary] = useState("");
+  const [analysisLoading, setAnalysisLoading] = useState(false);
 
   const refreshRegions = useCallback(async (id) => {
     if (!id) { setRegions([]); return; }
@@ -111,6 +114,11 @@ export default function GeoExplorer({ accessToken }) {
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
   }, []);
+
+  useEffect(() => {
+    if (!regions.length) { setAnalysisRegionId(""); return; }
+    if (!regions.some((region) => region._id === analysisRegionId)) setAnalysisRegionId(regions[0]._id);
+  }, [regions, analysisRegionId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -191,6 +199,26 @@ export default function GeoExplorer({ accessToken }) {
       setNotice("Region saved to your project.");
     } catch (err) { setError(err.message); }
     finally { setSaving(false); }
+  }
+
+  async function runSpatialAnalysis(kind) {
+    if (!projectId || !analysisRegionId) { setError("Select a project and saved region first."); return; }
+    setAnalysisLoading(true); setError(""); setAnalysisSummary("");
+    try {
+      if (kind === "observations") {
+        const result = await geoApi.observationsInRegion(accessToken, projectId, analysisRegionId);
+        setAnalysisSummary(`${result.count} observation(s) found inside the selected boundary.`);
+      } else if (kind === "intersections") {
+        const result = await geoApi.intersectingRegions(accessToken, projectId, analysisRegionId);
+        setAnalysisSummary(`${result.count} other region(s) intersect the selected boundary.`);
+      } else {
+        const region = regions.find((item) => item._id === analysisRegionId);
+        const result = await geoApi.measureArea(accessToken, projectId, region.geometry);
+        const { areaSquareKilometers, areaHectares } = result.data;
+        setAnalysisSummary(`Estimated area: ${areaSquareKilometers} km² · ${areaHectares} hectares.`);
+      }
+    } catch (err) { setError(err.message); }
+    finally { setAnalysisLoading(false); }
   }
 
   async function searchLocation(event) {
@@ -276,6 +304,20 @@ export default function GeoExplorer({ accessToken }) {
         </aside>
       </div>
     </div>
-    <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>Polygon drawing · Project-scoped storage</span></div>
+    <section className="spatial-analysis-panel">
+      <div><p className="panel-kicker">SPATIAL INTELLIGENCE</p><h2>Analyze a saved boundary</h2><p>Run geographic queries against this project's saved regions and observations.</p></div>
+      <div className="spatial-analysis-controls">
+        <select aria-label="Region for spatial analysis" value={analysisRegionId} onChange={(event) => setAnalysisRegionId(event.target.value)}>
+          <option value="">Select a saved region</option>
+          {regions.map((region) => <option key={region._id} value={region._id}>{region.name}</option>)}
+        </select>
+        <button type="button" disabled={analysisLoading || !analysisRegionId} onClick={() => runSpatialAnalysis("observations")}>Find observations inside</button>
+        <button type="button" disabled={analysisLoading || !analysisRegionId} onClick={() => runSpatialAnalysis("intersections")}>Find intersecting regions</button>
+        <button type="button" disabled={analysisLoading || !analysisRegionId} onClick={() => runSpatialAnalysis("area")}>Measure area</button>
+      </div>
+      {analysisLoading && <p className="spatial-analysis-result">Running spatial query…</p>}
+      {analysisSummary && <p className="spatial-analysis-result" role="status">{analysisSummary}</p>}
+    </section>
+    <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB geospatial queries · Turf.js measurements</span></div>
   </section>;
 }
