@@ -1,4 +1,5 @@
-export default function Topbar({ active, onMenu }) {
+export default function Topbar({ active, onMenu, onLogout, user }) {
+  const initials = (user?.name || "GV").split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   return (
     <header className="topbar-app">
       <div className="topbar-left">
@@ -7,9 +8,9 @@ export default function Topbar({ active, onMenu }) {
       </div>
       <div className="topbar-right">
         <span className="topbar-environment"><i /> DEVELOPMENT</span>
-        <button className="icon-button" aria-label="Notifications">♧<i /></button>
         <span className="topbar-divider" />
-        <span className="topbar-user">VK</span>
+        <span className="topbar-user" title={user?.email || "Signed in"}>{initials}</span>
+        <button className="logout-button" onClick={onLogout}>Sign out</button>
       </div>
     </header>
   );
