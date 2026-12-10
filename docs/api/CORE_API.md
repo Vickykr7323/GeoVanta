@@ -219,3 +219,21 @@ Authorization: Bearer <accessToken>
 ```
 
 The endpoint searches the Element84 Earth Search STAC catalog collection `sentinel-2-l2a`. It requires a project-owned Polygon or MultiPolygon region, a YYYY-MM-DD date interval no longer than 366 days, cloud cover from 0 to 100, and a result limit capped at 20. It returns scene metadata, optional previews and HTTPS asset references. It does not download or process imagery. See `docs/architecture/TERRAVISION.md` for the full workflow and limitations.
+
+
+## Satellite NDVI preview
+
+`POST /api/v1/projects/:projectId/satellite/ndvi`
+
+Requires a bearer access token and a JSON body:
+
+```json
+{
+  "regionId": "YOUR_SAVED_REGION_ID",
+  "sceneId": "STAC_ITEM_ID"
+}
+```
+
+The authenticated API verifies project and region ownership, retrieves the scene from the fixed Sentinel-2 L2A catalog, validates the red and NIR asset origins, and calls the private AI Engine. The browser never supplies raster asset URLs. The response contains NDVI minimum, maximum, mean, median, valid-pixel count and a Base64 PNG preview.
+
+Configure `AI_ENGINE_URL` and the same `GEOVANTA_INTERNAL_API_KEY` in the Express and Python service environments. Keep the Python service private. Processing is subject to preview size limits and currently does not apply cloud/shadow masks or persist an analysis raster.
