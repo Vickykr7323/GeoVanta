@@ -40,6 +40,11 @@ MAX_PIXELS = 4_000_000
 MAX_GEOMETRY_AREA_DEGREES = 4.0
 
 
+@app.get("/health")
+def health():
+    return {"service": "geovanta-ai-engine", "status": "ok"}
+
+
 class NdviPreviewRequest(BaseModel):
     red_url: str = Field(min_length=1, max_length=2048)
     nir_url: str = Field(min_length=1, max_length=2048)
