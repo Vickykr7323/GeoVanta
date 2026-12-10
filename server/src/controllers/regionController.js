@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import GeoRegion from "../models/GeoRegion.js";
+import SatelliteAnalysis from "../models/SatelliteAnalysis.js";
 
 const supportedTypes = new Set(["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"]);
 
@@ -58,6 +59,7 @@ export async function deleteRegion(req, res, next) {
     if (!mongoose.isValidObjectId(req.params.regionId)) return res.status(400).json({ success: false, message: "Invalid region ID." });
     const data = await GeoRegion.findOneAndDelete({ _id: req.params.regionId, project: req.params.projectId, owner: req.user._id });
     if (!data) return res.status(404).json({ success: false, message: "Region not found." });
-    res.json({ success: true, message: "Region deleted." });
+    await SatelliteAnalysis.deleteMany({ region: data._id, project: data.project, owner: req.user._id });
+    res.json({ success: true, message: "Region and its saved satellite analyses were deleted." });
   } catch (error) { next(error); }
 }
