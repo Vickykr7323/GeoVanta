@@ -2,7 +2,7 @@
 
 ## Scope
 
-This milestone adds authenticated discovery of Sentinel-2 Level-2A satellite scenes for a saved GeoVanta polygon. It searches catalog metadata and displays scene details and available asset links. The follow-on NDVI preview milestone adds authenticated red/NIR raster processing through the private Python AI Engine; see TERRAVISION_NDVI.md.
+TerraVision provides authenticated Sentinel-2 Level-2A scene discovery and an NDVI preview workflow for saved GeoVanta polygons. The private Python AI Engine processes red, NIR and SCL COG assets, applies SCL quality masking, computes NDVI classes and returns a georeferenced preview for the MapLibre map. See TERRAVISION_NDVI.md.
 
 ## Data catalog
 
@@ -66,9 +66,8 @@ Asset links point to the catalog's referenced assets. This UI does not download 
 
 ## Not yet implemented
 
-- Raster downloads or object-storage persistence.
-- GeoTIFF/COG processing and visualization.
-- Cloud/shadow masking and pixel-quality assessment.
+- Full-resolution GeoTIFF export and object-storage persistence.
+- Advanced cloud probability models, cloud-edge dilation and atmospheric-quality assessment beyond SCL classes.
 - Time-series comparison and land-cover classification.
 - Persistent scene records, processing jobs, retry queue and provenance audit trail.
 - Automated tests and production rate limiting.
