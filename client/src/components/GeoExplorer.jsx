@@ -95,26 +95,6 @@ export default function GeoExplorer({ accessToken }) {
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
-    map.on("load", () => {
-      map.addSource("saved-regions", { type: "geojson", data: toFeatureCollection([]) });
-      map.addLayer({
-        id: "saved-region-fill", type: "fill", source: "saved-regions",
-        paint: { "fill-color": "#55d6b3", "fill-opacity": 0.2 }
-      });
-      map.addLayer({
-        id: "saved-region-outline", type: "line", source: "saved-regions",
-        paint: { "line-color": "#76e5c7", "line-width": 2 }
-      });
-      map.addSource("draft-region", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "draft-region-fill", type: "fill", source: "draft-region",
-        paint: { "fill-color": "#78bfff", "fill-opacity": 0.18 }
-      });
-      map.addLayer({
-        id: "draft-region-line", type: "line", source: "draft-region",
-        paint: { "line-color": "#8ccaff", "line-width": 2, "line-dasharray": [2, 2] }
-      });
-    });
     map.on("click", (event) => {
       if (!drawingRef.current) return;
       const next = [...draftRef.current, [Number(event.lngLat.lng.toFixed(6)), Number(event.lngLat.lat.toFixed(6))]];
