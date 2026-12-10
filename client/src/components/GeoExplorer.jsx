@@ -347,8 +347,12 @@ export default function GeoExplorer({ accessToken }) {
     mapRef.current?.flyTo({ center: INITIAL_CENTER, zoom: 5, essential: true });
   }
 
-  const trendSeries = [...analysisHistory]
+  const trendByDate = new Map();
+  [...analysisHistory]
     .filter((item) => item.sceneDate && Number.isFinite(Number(item.statistics?.mean)))
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    .forEach((item) => trendByDate.set(new Date(item.sceneDate).toISOString().slice(0, 10), item));
+  const trendSeries = [...trendByDate.values()]
     .sort((a, b) => new Date(a.sceneDate) - new Date(b.sceneDate));
   const firstTrend = trendSeries[0];
   const latestTrend = trendSeries[trendSeries.length - 1];
