@@ -411,7 +411,7 @@ export default function GeoExplorer({ accessToken }) {
         {ndviResult.previewPngBase64 && <img className="ndvi-preview-image" src={`data:image/png;base64,${ndviResult.previewPngBase64}`} alt="NDVI preview clipped to the selected region" />}
         <p className="satellite-disclaimer">Exploratory preview only. Cloud and shadow masking is not included; review the processing limitations before interpreting values.</p>
       </section>}
-      <p className="satellite-disclaimer">Catalog metadata and asset links only. This milestone does not download or process raster imagery yet. Data availability and access depend on the catalog provider.</p>
+      <p className="satellite-disclaimer">Scene metadata, NDVI statistics and a clipped preview are available. Analysis rasters are not yet persisted; cloud and shadow masking is not included.</p>
     </section>
     <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB spatial queries · STAC satellite catalog</span></div>
   </section>;
