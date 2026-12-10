@@ -18,5 +18,9 @@ export const geoApi = {
   listProjects: (token) => request("/projects", token),
   createProject: (token, body) => request("/projects", token, { method: "POST", body: JSON.stringify(body) }),
   listRegions: (token, projectId) => request(`/projects/${projectId}/regions`, token),
-  createRegion: (token, projectId, body) => request(`/projects/${projectId}/regions`, token, { method: "POST", body: JSON.stringify(body) })
+  createRegion: (token, projectId, body) => request(`/projects/${projectId}/regions`, token, { method: "POST", body: JSON.stringify(body) }),
+  observationsInRegion: (token, projectId, regionId) => request(`/projects/${projectId}/spatial/observations-in-region?regionId=${encodeURIComponent(regionId)}`, token),
+  intersectingRegions: (token, projectId, regionId) => request(`/projects/${projectId}/spatial/intersecting-regions?regionId=${encodeURIComponent(regionId)}`, token),
+  measureArea: (token, projectId, geometry) => request(`/projects/${projectId}/spatial/measure-area`, token, { method: "POST", body: JSON.stringify({ geometry }) }),
+  nearestObservations: (token, projectId, longitude, latitude) => request(`/projects/${projectId}/spatial/nearest-observations?lng=${longitude}&lat=${latitude}`, token)
 };
