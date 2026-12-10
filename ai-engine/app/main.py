@@ -277,7 +277,9 @@ async def ndvi_preview(
     left, bottom, right, top = array_bounds(ndvi.shape[0], ndvi.shape[1], red_transform)
     west, south, east, north = transform_bounds(red_crs, "EPSG:4326", left, bottom, right, top, densify_pts=21)
     preview_coordinates = [[west, north], [east, north], [east, south], [west, south]]
-    cloud_masked_count = int(np.count_nonzero(masked_scl_classes))
+    region_pixel_mask = ~(red_mask | nir_mask)
+    region_pixel_count = int(np.count_nonzero(region_pixel_mask))
+    cloud_masked_count = int(np.count_nonzero(masked_scl_classes & region_pixel_mask))
 
 
     return {
@@ -291,7 +293,8 @@ async def ndvi_preview(
             "median": round(float(np.median(values)), 4),
             "validPixelCount": int(values.size),
             "cloudAndQualityMaskedPixelCount": cloud_masked_count,
-            "validPixelPercentage": round(float(values.size * 100.0 / ndvi.size), 2),
+            "regionPixelCount": region_pixel_count,
+            "validPixelPercentage": round(float(values.size * 100.0 / max(region_pixel_count, 1)), 2),
             "width": int(ndvi.shape[1]),
             "height": int(ndvi.shape[0]),
             "crs": red_crs,
