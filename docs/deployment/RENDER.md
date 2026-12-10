@@ -6,7 +6,7 @@ This repository is a monorepo with three deployable services:
 - `geovanta-api`: Node.js + Express API.
 - `geovanta-ai`: Python + FastAPI raster-processing service.
 
-The root `render.yaml` defines all three services in the Singapore region. The API calls the AI service using its server-side hostname and shared internal key. The browser only calls the Express API.
+The root `render.yaml` defines all three services in the Singapore region. The API calls the AI service over Render's private network using its internal host:port and shared key. The browser only calls the Express API. The frontend uses the API service's public Render hostname; the API CORS origin is configured as the default static-site URL `https://geovanta-web.onrender.com`.
 
 ## Before deployment
 
@@ -15,7 +15,7 @@ The root `render.yaml` defines all three services in the Singapore region. The A
 3. In Render, create a new Blueprint from `Vickykr7323/GeoVanta` and select `render.yaml`.
 4. When prompted, provide `MONGODB_URI` for the `geovanta-api` service. Use the Atlas connection string and encode special characters in the database user's password.
 5. Review the generated `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and shared `GEOVANTA_INTERNAL_API_KEY`. Render generates these values; do not commit them to Git.
-6. Deploy the Blueprint. The API's CORS origin and the frontend's API host are wired from the other Render services.
+6. Deploy the Blueprint. The frontend API host and API-to-AI private host are wired from Render service properties. The API CORS origin is set to the default static-site hostname `https://geovanta-web.onrender.com`; if you rename the static service or add a custom domain, update `CLIENT_ORIGIN` to the exact frontend origin.
 
 ## Post-deploy checks
 
@@ -26,7 +26,7 @@ The root `render.yaml` defines all three services in the Singapore region. The A
 
 ## Important production notes
 
-- The Python service is publicly addressable as a Render web service, but its processing endpoint requires the generated `GEOVANTA_INTERNAL_API_KEY`. The key is shared only by the API and AI services and must never be added to a `VITE_*` variable.
+- The Python service is a Render web service with a public URL, but its processing endpoint requires the generated `GEOVANTA_INTERNAL_API_KEY`. The Express API calls it over the private network. The key is shared only by the API and AI services and must never be added to a `VITE_*` variable.
 - Render starter services are paid, and the AI workload may need more memory for larger raster windows. Monitor usage and upgrade capacity only after measuring actual workload.
 - MongoDB Atlas is external; this Blueprint does not create a MongoDB database.
 - Configure a custom domain only after the default service URLs and CORS flow are verified.
