@@ -107,3 +107,108 @@ export async function searchSatelliteScenes(req, res, next) {
     next(error);
   }
 }
+
+
+const STAC_ITEM_BASE = "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/";
+const APPROVED_ASSET_HOST = "sentinel-cogs.s3.us-west-2.amazonaws.com";
+
+function approvedSentinelAsset(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      url.hostname === APPROVED_ASSET_HOST &&
+      !url.username && !url.password &&
+      (!url.port || url.port === "443");
+  } catch {
+    return false;
+  }
+}
+
+export async function createNdviPreview(req, res, next) {
+  try {
+    const { projectId } = req.params;
+    const { regionId, sceneId } = req.body || {};
+
+    if (!mongoose.isValidObjectId(projectId)) {
+      return res.status(400).json({ success: false, message: "Invalid project ID." });
+    }
+    const project = await Project.findOne({ _id: projectId, owner: req.user._id }).select("_id").lean();
+    if (!project) return res.status(404).json({ success: false, message: "Project not found." });
+
+    if (!mongoose.isValidObjectId(regionId)) {
+      return res.status(400).json({ success: false, message: "A valid saved regionId is required." });
+    }
+    const region = await GeoRegion.findOne({
+      _id: regionId, project: project._id, owner: req.user._id
+    }).select("geometry name").lean();
+    if (!region) return res.status(404).json({ success: false, message: "Region not found in this project." });
+    if (!polygonTypes.has(region.geometry.type)) {
+      return res.status(400).json({ success: false, message: "NDVI requires a Polygon or MultiPolygon region." });
+    }
+    if (typeof sceneId !== "string" || !sceneId.trim() || sceneId.length > 256) {
+      return res.status(400).json({ success: false, message: "A valid satellite sceneId is required." });
+    }
+
+    const itemResponse = await fetch(
+      `${STAC_ITEM_BASE}${encodeURIComponent(sceneId.trim())}`,
+      { headers: { Accept: "application/geo+json, application/json" }, signal: AbortSignal.timeout(20000) }
+    );
+    if (!itemResponse.ok) {
+      return res.status(itemResponse.status === 404 ? 404 : 502).json({
+        success: false,
+        message: itemResponse.status === 404 ? "Satellite scene was not found in the catalog." : "Unable to retrieve satellite scene metadata."
+      });
+    }
+    const item = await itemResponse.json();
+    if (item.collection !== COLLECTION) {
+      return res.status(400).json({ success: false, message: "The selected item is not from the supported Sentinel-2 collection." });
+    }
+
+    const redUrl = item.assets?.red?.href;
+    const nirUrl = item.assets?.nir?.href;
+    if (!approvedSentinelAsset(redUrl) || !approvedSentinelAsset(nirUrl)) {
+      return res.status(422).json({ success: false, message: "This scene does not expose approved red and NIR cloud-optimized assets." });
+    }
+
+    const aiEngineUrl = (process.env.AI_ENGINE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+    const internalKey = process.env.GEOVANTA_INTERNAL_API_KEY;
+    if (!internalKey) {
+      return res.status(503).json({ success: false, message: "NDVI processing is not configured on this server." });
+    }
+
+    const processingResponse = await fetch(`${aiEngineUrl}/analysis/ndvi/preview`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-GeoVanta-Internal-Key": internalKey
+      },
+      body: JSON.stringify({ red_url: redUrl, nir_url: nirUrl, geometry: region.geometry }),
+      signal: AbortSignal.timeout(90000)
+    });
+    const processingPayload = await processingResponse.json().catch(() => ({}));
+    if (!processingResponse.ok) {
+      const status = processingResponse.status >= 400 && processingResponse.status < 500
+        ? processingResponse.status : 502;
+      return res.status(status).json({
+        success: false,
+        message: processingPayload.detail || "NDVI processing service could not complete this scene."
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        sceneId: item.id,
+        sceneDate: item.properties?.datetime || null,
+        region: { id: region._id, name: region.name },
+        ...processingPayload.data
+      }
+    });
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return res.status(504).json({ success: false, message: "Satellite processing timed out. Try a smaller region or another scene." });
+    }
+    next(error);
+  }
+}
