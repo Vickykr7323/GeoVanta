@@ -20,15 +20,12 @@ services:
       - key: JWT_REFRESH_SECRET
         generateValue: true
       - key: CLIENT_ORIGIN
-        fromService:
-          type: web
-          name: geovanta-web
-          property: host
+        value: https://geovanta-web.onrender.com
       - key: AI_ENGINE_URL
         fromService:
           type: web
           name: geovanta-ai
-          property: host
+          property: hostport
       - fromGroup: geovanta-internal
 
   - type: web
@@ -54,7 +51,7 @@ services:
         fromService:
           type: web
           name: geovanta-api
-          property: host
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
 
 envVarGroups:
   - name: geovanta-internal
