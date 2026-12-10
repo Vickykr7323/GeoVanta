@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import GeoRegion from "../models/GeoRegion.js";
+import SatelliteAnalysis from "../models/SatelliteAnalysis.js";
 
 const STAC_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search";
 const COLLECTION = "sentinel-2-l2a";
@@ -218,19 +219,148 @@ export async function createNdviPreview(req, res, next) {
       });
     }
 
-    res.json({
+    const result = processingPayload.data || {};
+    if (
+      typeof result.previewPngBase64 !== "string" ||
+      result.previewPngBase64.length > 4_000_000 ||
+      !Array.isArray(result.classification) ||
+      !Array.isArray(result.previewCoordinates)
+    ) {
+      return res.status(502).json({ success: false, message: "NDVI processor returned an invalid or oversized preview result." });
+    }
+
+    const analysis = await SatelliteAnalysis.create({
+      owner: req.user._id,
+      project: project._id,
+      region: region._id,
+      regionName: region.name,
+      sceneId: item.id,
+      collection: item.collection,
+      sceneDate: item.properties?.datetime ? new Date(item.properties.datetime) : null,
+      cloudCover: Number.isFinite(item.properties?.["eo:cloud_cover"]) ? item.properties["eo:cloud_cover"] : null,
+      platform: item.properties?.platform || "",
+      processingLevel: item.properties?.["processing:level"] || "",
+      source: {
+        catalog: "Element84 Earth Search",
+        assetKeys: ["red", "nir", "scl"],
+        assetHost: APPROVED_ASSET_HOST
+      },
+      algorithm: {
+        index: result.index || "NDVI",
+        formula: result.formula || "(NIR - Red) / (NIR + Red)",
+        processorVersion: "geovanta-ndvi-preview-v2",
+        sclMaskedClasses: [0, 1, 2, 3, 7, 8, 9, 10, 11],
+        classThresholdNote: result.classThresholdNote || ""
+      },
+      statistics: {
+        minimum: result.minimum,
+        maximum: result.maximum,
+        mean: result.mean,
+        median: result.median,
+        validPixelCount: result.validPixelCount,
+        regionPixelCount: result.regionPixelCount,
+        cloudAndQualityMaskedPixelCount: result.cloudAndQualityMaskedPixelCount,
+        validPixelPercentage: result.validPixelPercentage,
+        width: result.width,
+        height: result.height,
+        crs: result.crs
+      },
+      classification: result.classification,
+      previewCoordinates: result.previewCoordinates,
+      previewPngBase64: result.previewPngBase64,
+      generatedAt: result.generatedAt ? new Date(result.generatedAt) : new Date()
+    });
+
+    res.status(201).json({
       success: true,
       data: {
+        analysisId: analysis._id,
         sceneId: item.id,
         sceneDate: item.properties?.datetime || null,
         region: { id: region._id, name: region.name },
-        ...processingPayload.data
+        ...result
       }
     });
   } catch (error) {
     if (error.name === "TimeoutError" || error.name === "AbortError") {
       return res.status(504).json({ success: false, message: "Satellite processing timed out. Try a smaller region or another scene." });
     }
+    next(error);
+  }
+}
+
+
+export async function listSatelliteAnalyses(req, res, next) {
+  try {
+    const { projectId } = req.params;
+    const { regionId } = req.query;
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    if (!mongoose.isValidObjectId(projectId)) {
+      return res.status(400).json({ success: false, message: "Invalid project ID." });
+    }
+    const project = await Project.findOne({ _id: projectId, owner: req.user._id }).select("_id").lean();
+    if (!project) return res.status(404).json({ success: false, message: "Project not found." });
+
+    const filter = { project: project._id, owner: req.user._id };
+    if (regionId !== undefined) {
+      if (!mongoose.isValidObjectId(regionId)) {
+        return res.status(400).json({ success: false, message: "Invalid region ID." });
+      }
+      filter.region = regionId;
+    }
+    const analyses = await SatelliteAnalysis.find(filter)
+      .select("-previewPngBase64")
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+    res.json({ success: true, data: analyses });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getSatelliteAnalysis(req, res, next) {
+  try {
+    const { projectId, analysisId } = req.params;
+    if (!mongoose.isValidObjectId(projectId) || !mongoose.isValidObjectId(analysisId)) {
+      return res.status(400).json({ success: false, message: "Invalid project or analysis ID." });
+    }
+    const project = await Project.findOne({ _id: projectId, owner: req.user._id }).select("_id").lean();
+    if (!project) return res.status(404).json({ success: false, message: "Project not found." });
+    const analysis = await SatelliteAnalysis.findOne({
+      _id: analysisId,
+      project: project._id,
+      owner: req.user._id
+    }).lean();
+    if (!analysis) return res.status(404).json({ success: false, message: "Satellite analysis not found." });
+
+    res.json({
+      success: true,
+      data: {
+        analysisId: analysis._id,
+        sceneId: analysis.sceneId,
+        sceneDate: analysis.sceneDate,
+        region: { id: analysis.region, name: analysis.regionName },
+        ...analysis.statistics,
+        index: analysis.algorithm.index,
+        formula: analysis.algorithm.formula,
+        classification: analysis.classification,
+        previewCoordinates: analysis.previewCoordinates,
+        previewPngBase64: analysis.previewPngBase64,
+        classThresholdNote: analysis.algorithm.classThresholdNote,
+        generatedAt: analysis.generatedAt,
+        provenance: {
+          collection: analysis.collection,
+          cloudCover: analysis.cloudCover,
+          platform: analysis.platform,
+          processingLevel: analysis.processingLevel,
+          source: analysis.source,
+          algorithm: analysis.algorithm,
+          createdAt: analysis.createdAt
+        }
+      }
+    });
+  } catch (error) {
     next(error);
   }
 }
