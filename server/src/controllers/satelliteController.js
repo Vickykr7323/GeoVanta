@@ -187,7 +187,7 @@ export async function createNdviPreview(req, res, next) {
     const configuredAiEngineUrl = process.env.AI_ENGINE_URL || "http://127.0.0.1:8000";
     const aiEngineUrl = (/^https?:\/\//i.test(configuredAiEngineUrl)
       ? configuredAiEngineUrl
-      : `https://${configuredAiEngineUrl}`).replace(/\/$/, "");
+      : `http://${configuredAiEngineUrl}`).replace(/\/$/, "");
     const internalKey = process.env.GEOVANTA_INTERNAL_API_KEY;
     if (!internalKey) {
       return res.status(503).json({ success: false, message: "NDVI processing is not configured on this server." });
