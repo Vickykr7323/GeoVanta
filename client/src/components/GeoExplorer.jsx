@@ -175,7 +175,7 @@ export default function GeoExplorer({ accessToken }) {
         type: "raster",
         source: "ndvi-preview",
         paint: { "raster-opacity": 0.78, "raster-fade-duration": 0 }
-      });
+      }, map.getLayer("saved-region-outline") ? "saved-region-outline" : undefined);
     };
     if (map.isStyleLoaded()) applyNdviOverlay();
     else map.once("style.load", applyNdviOverlay);
@@ -448,7 +448,7 @@ export default function GeoExplorer({ accessToken }) {
         {ndviResult.previewPngBase64 && <img className="ndvi-preview-image" src={`data:image/png;base64,${ndviResult.previewPngBase64}`} alt="NDVI preview clipped to the selected region" />}
         <p className="satellite-disclaimer">Exploratory preview with SCL-based quality masking. Some cloud/shadow classification errors may remain; class thresholds are indicative and vary with location, season and land cover.</p>
       </section>}
-      <p className="satellite-disclaimer">Scene metadata, NDVI statistics and a clipped preview are available. Analysis rasters are not yet persisted; cloud and shadow masking is not included.</p>
+      <p className="satellite-disclaimer">Scene metadata, SCL-masked NDVI statistics, vegetation classes and a georeferenced map preview are available. Analysis rasters are not yet persisted.</p>
     </section>
     <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB spatial queries · STAC satellite catalog</span></div>
   </section>;
