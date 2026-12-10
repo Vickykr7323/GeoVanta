@@ -6,12 +6,10 @@ import MapPreview from "./components/MapPreview.jsx";
 import RiskOverview from "./components/RiskOverview.jsx";
 import ServiceHealth from "./components/ServiceHealth.jsx";
 
-const sections = ["Overview", "GeoExplorer", "GeoRisk AI", "TerraVision", "GeoMind AI", "Infrastructure", "Monitoring", "Reports", "Settings"];
-
 function DashboardContent() {
   return <>
     <div className="welcome-row">
-      <div><p className="panel-kicker">THURSDAY, DECEMBER 11, 2026</p><h1>Good to see you<span>.</span></h1>
+      <div><p className="panel-kicker">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</p><h1>Good to see you<span>.</span></h1>
         <p className="welcome-copy">Your geospatial intelligence workspace starts here.</p></div>
       <span className="preview-tag"><i /> FOUNDATION PREVIEW</span>
     </div>
