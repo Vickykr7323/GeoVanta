@@ -1,5 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.VITE_API_HOST ? `https://${import.meta.env.VITE_API_HOST.replace(/^https?:\\/\\//, "")}/api/v1` : "http://localhost:5000/api/v1");
+  (import.meta.env.VITE_API_HOST ? `https://${import.meta.env.VITE_API_HOST.replace(/^https?:\/\//, "")}/api/v1` : "http://localhost:5000/api/v1");
 
 async function request(path, token, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
