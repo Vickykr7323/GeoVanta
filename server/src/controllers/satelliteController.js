@@ -112,6 +112,13 @@ export async function searchSatelliteScenes(req, res, next) {
 const STAC_ITEM_BASE = "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/";
 const APPROVED_ASSET_HOST = "sentinel-cogs.s3.us-west-2.amazonaws.com";
 
+function bandCalibration(asset) {
+  const band = Array.isArray(asset?.["raster:bands"]) ? asset["raster:bands"][0] : null;
+  const scale = Number.isFinite(band?.scale) ? band.scale : undefined;
+  const offset = Number.isFinite(band?.offset) ? band.offset : undefined;
+  return { scale, offset };
+}
+
 function approvedSentinelAsset(value) {
   try {
     const url = new URL(value);
@@ -164,11 +171,17 @@ export async function createNdviPreview(req, res, next) {
       return res.status(400).json({ success: false, message: "The selected item is not from the supported Sentinel-2 collection." });
     }
 
-    const redUrl = item.assets?.red?.href;
-    const nirUrl = item.assets?.nir?.href;
-    if (!approvedSentinelAsset(redUrl) || !approvedSentinelAsset(nirUrl)) {
-      return res.status(422).json({ success: false, message: "This scene does not expose approved red and NIR cloud-optimized assets." });
+    const redAsset = item.assets?.red;
+    const nirAsset = item.assets?.nir;
+    const sclAsset = item.assets?.scl;
+    const redUrl = redAsset?.href;
+    const nirUrl = nirAsset?.href;
+    const sclUrl = sclAsset?.href;
+    if (!approvedSentinelAsset(redUrl) || !approvedSentinelAsset(nirUrl) || !approvedSentinelAsset(sclUrl)) {
+      return res.status(422).json({ success: false, message: "This scene does not expose approved red, NIR and SCL cloud-optimized assets." });
     }
+    const redCalibration = bandCalibration(redAsset);
+    const nirCalibration = bandCalibration(nirAsset);
 
     const aiEngineUrl = (process.env.AI_ENGINE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
     const internalKey = process.env.GEOVANTA_INTERNAL_API_KEY;
@@ -183,7 +196,16 @@ export async function createNdviPreview(req, res, next) {
         "Accept": "application/json",
         "X-GeoVanta-Internal-Key": internalKey
       },
-      body: JSON.stringify({ red_url: redUrl, nir_url: nirUrl, geometry: region.geometry }),
+      body: JSON.stringify({
+        red_url: redUrl,
+        nir_url: nirUrl,
+        scl_url: sclUrl,
+        red_scale: redCalibration.scale,
+        red_offset: redCalibration.offset,
+        nir_scale: nirCalibration.scale,
+        nir_offset: nirCalibration.offset,
+        geometry: region.geometry
+      }),
       signal: AbortSignal.timeout(90000)
     });
     const processingPayload = await processingResponse.json().catch(() => ({}));
