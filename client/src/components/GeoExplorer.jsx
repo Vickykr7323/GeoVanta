@@ -70,6 +70,9 @@ export default function GeoExplorer({ accessToken }) {
   const [ndviLoadingScene, setNdviLoadingScene] = useState("");
   const [ndviResult, setNdviResult] = useState(null);
   const [ndviMessage, setNdviMessage] = useState("");
+  const [analysisHistory, setAnalysisHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyMessage, setHistoryMessage] = useState("");
 
   const refreshRegions = useCallback(async (id) => {
     if (!id) { setRegions([]); return; }
@@ -95,6 +98,21 @@ export default function GeoExplorer({ accessToken }) {
     if (!projectId) { setRegions([]); return; }
     refreshRegions(projectId).catch((err) => setError(err.message));
   }, [projectId, refreshRegions]);
+
+
+  useEffect(() => {
+    let active = true;
+    if (!projectId || !analysisRegionId) {
+      setAnalysisHistory([]);
+      return () => { active = false; };
+    }
+    setHistoryLoading(true);
+    geoApi.listSatelliteAnalyses(accessToken, projectId, { regionId: analysisRegionId, limit: "20" })
+      .then((result) => { if (active) setAnalysisHistory(result.data || []); })
+      .catch((err) => { if (active) setHistoryMessage(err.message); })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, [accessToken, projectId, analysisRegionId]);
 
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return undefined;
@@ -267,11 +285,27 @@ export default function GeoExplorer({ accessToken }) {
         sceneId
       });
       setNdviResult(result.data);
-      setNdviMessage("NDVI preview generated successfully.");
+      setNdviMessage("NDVI analysis completed and saved to project history.");
+      geoApi.listSatelliteAnalyses(accessToken, projectId, { regionId: analysisRegionId, limit: "20" })
+        .then((history) => setAnalysisHistory(history.data || []))
+        .catch((historyError) => setHistoryMessage(historyError.message));
     } catch (err) {
       setNdviMessage(err.message);
     } finally {
       setNdviLoadingScene("");
+    }
+  }
+
+
+  async function loadNdviAnalysis(analysisId) {
+    if (!projectId) return;
+    setHistoryMessage("");
+    try {
+      const result = await geoApi.getSatelliteAnalysis(accessToken, projectId, analysisId);
+      setNdviResult(result.data);
+      setNdviMessage("Saved NDVI analysis loaded.");
+    } catch (err) {
+      setHistoryMessage(err.message);
     }
   }
 
@@ -421,6 +455,22 @@ export default function GeoExplorer({ accessToken }) {
       </div>}
       {satelliteMessage && satelliteResults.length === 0 && <p className="satellite-empty">No matching scenes. Try a wider date range or a higher cloud-cover threshold.</p>}
       {ndviMessage && <p className="satellite-result-message" role="status">{ndviMessage}</p>}
+      <section className="satellite-history-panel">
+        <div className="satellite-history-heading">
+          <div><p className="panel-kicker">PROJECT RECORDS</p><h3>Saved NDVI analysis history</h3><p>Previously completed analyses for the selected boundary.</p></div>
+          <span>{analysisHistory.length} RECORDS</span>
+        </div>
+        {historyLoading ? <p className="satellite-history-empty">Loading analysis history…</p> :
+          analysisHistory.length === 0 ? <p className="satellite-history-empty">No saved analyses for this region yet. Calculate NDVI from a satellite scene to create the first record.</p> :
+          <div className="satellite-history-list">
+            {analysisHistory.map((item) => <article className="satellite-history-item" key={item._id}>
+              <div><strong>{item.sceneId}</strong><span>{item.sceneDate ? new Date(item.sceneDate).toLocaleDateString() : "Scene date unavailable"} · Saved {new Date(item.createdAt).toLocaleString()}</span></div>
+              <div><small>MEAN NDVI</small><strong>{Number(item.statistics?.mean).toFixed(4)}</strong></div>
+              <button type="button" onClick={() => loadNdviAnalysis(item._id)}>Load result</button>
+            </article>)}
+          </div>}
+        {historyMessage && <p className="satellite-history-error" role="status">{historyMessage}</p>}
+      </section>
       {ndviResult && <section className="ndvi-result-panel">
         <div>
           <p className="panel-kicker">TERRAVISION · VEGETATION INDEX</p>
