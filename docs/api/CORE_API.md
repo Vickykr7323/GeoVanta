@@ -203,3 +203,19 @@ Returns meters and kilometers using Turf.js great-circle distance. The endpoint 
 ### Spatial query notes
 
 MongoDB geospatial queries depend on the `2dsphere` indexes on `GeoRegion.geometry` and `Observation.location`. Ensure indexes have been created in the active database before testing these endpoints.
+
+
+## Satellite scene discovery
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /projects/:projectId/satellite/scenes | Search Sentinel-2 scenes intersecting a saved project region |
+
+Example:
+
+```http
+GET /api/v1/projects/PROJECT_ID/satellite/scenes?regionId=REGION_ID&startDate=2026-01-01&endDate=2026-12-11&cloudCover=30&limit=10
+Authorization: Bearer <accessToken>
+```
+
+The endpoint searches the Element84 Earth Search STAC catalog collection `sentinel-2-l2a`. It requires a project-owned Polygon or MultiPolygon region, a YYYY-MM-DD date interval no longer than 366 days, cloud cover from 0 to 100, and a result limit capped at 20. It returns scene metadata, optional previews and HTTPS asset references. It does not download or process imagery. See `docs/architecture/TERRAVISION.md` for the full workflow and limitations.
