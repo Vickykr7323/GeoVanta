@@ -106,6 +106,8 @@ export default function GeoExplorer({ accessToken }) {
       setAnalysisHistory([]);
       return () => { active = false; };
     }
+    setNdviResult(null);
+    setHistoryMessage("");
     setHistoryLoading(true);
     geoApi.listSatelliteAnalyses(accessToken, projectId, { regionId: analysisRegionId, limit: "20" })
       .then((result) => { if (active) setAnalysisHistory(result.data || []); })
@@ -460,7 +462,8 @@ export default function GeoExplorer({ accessToken }) {
           <div><p className="panel-kicker">PROJECT RECORDS</p><h3>Saved NDVI analysis history</h3><p>Previously completed analyses for the selected boundary.</p></div>
           <span>{analysisHistory.length} RECORDS</span>
         </div>
-        {historyLoading ? <p className="satellite-history-empty">Loading analysis history…</p> :
+        {!projectId || !analysisRegionId ? <p className="satellite-history-empty">Select a project and saved region to view analysis history.</p> :
+          historyLoading ? <p className="satellite-history-empty">Loading analysis history…</p> :
           analysisHistory.length === 0 ? <p className="satellite-history-empty">No saved analyses for this region yet. Calculate NDVI from a satellite scene to create the first record.</p> :
           <div className="satellite-history-list">
             {analysisHistory.map((item) => <article className="satellite-history-item" key={item._id}>
