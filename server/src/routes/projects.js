@@ -5,6 +5,7 @@ import { createRegion, deleteRegion, listRegions } from "../controllers/regionCo
 import { createDataset, listDatasets } from "../controllers/datasetController.js";
 import { createObservation, listObservations } from "../controllers/observationController.js";
 import { intersectingRegions, measureDistance, measureGeometry, nearestObservations, observationsInsideRegion } from "../controllers/spatialController.js";
+import { searchSatelliteScenes } from "../controllers/satelliteController.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -35,5 +36,7 @@ router.get("/:projectId/spatial/intersecting-regions", intersectingRegions);
 router.get("/:projectId/spatial/nearest-observations", nearestObservations);
 router.post("/:projectId/spatial/measure-area", measureGeometry);
 router.post("/:projectId/spatial/measure-distance", measureDistance);
+
+router.get("/:projectId/satellite/scenes", searchSatelliteScenes);
 
 export default router;
