@@ -1,87 +1,57 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Sidebar from "./components/Sidebar.jsx";
+import Topbar from "./components/Topbar.jsx";
+import StatCard from "./components/StatCard.jsx";
+import MapPreview from "./components/MapPreview.jsx";
+import RiskOverview from "./components/RiskOverview.jsx";
+import ServiceHealth from "./components/ServiceHealth.jsx";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
+const sections = ["Overview", "GeoExplorer", "GeoRisk AI", "TerraVision", "GeoMind AI", "Infrastructure", "Monitoring", "Reports", "Settings"];
 
-function Status({ label, state, detail }) {
-  return (
-    <article className="status-card">
-      <div className="status-heading">
-        <span>{label}</span>
-        <span className={`status-pill ${state === "Online" ? "online" : "waiting"}`}>
-          {state}
-        </span>
-      </div>
-      <p>{detail}</p>
-    </article>
-  );
+function DashboardContent() {
+  return <>
+    <div className="welcome-row">
+      <div><p className="panel-kicker">THURSDAY, DECEMBER 11, 2026</p><h1>Good to see you<span>.</span></h1>
+        <p className="welcome-copy">Your geospatial intelligence workspace starts here.</p></div>
+      <span className="preview-tag"><i /> FOUNDATION PREVIEW</span>
+    </div>
+    <div className="metric-grid">
+      <StatCard label="Analysis projects" value="—" note="No projects created yet" icon="⌘" tone="mint" />
+      <StatCard label="Mapped regions" value="—" note="Connect a region to begin" icon="⌖" tone="blue" />
+      <StatCard label="Risk assessments" value="—" note="Requires validated datasets" icon="⌁" tone="violet" />
+      <StatCard label="Datasets connected" value="0" note="No external sources connected" icon="▤" tone="amber" />
+    </div>
+    <div className="dashboard-main-grid"><MapPreview /><RiskOverview /></div>
+    <ServiceHealth />
+    <div className="dashboard-note"><span>✧</span><p><strong>Built for evidence-led decisions.</strong> GeoVanta will show source data, model versions and uncertainty alongside every analytical result.</p></div>
+  </>;
+}
+
+function Placeholder({ section }) {
+  const descriptions = {
+    "GeoExplorer": "Explore regions, inspect geographic layers and work with spatial data.",
+    "GeoRisk AI": "Run explainable environmental and infrastructure risk assessments.",
+    "TerraVision": "Analyze satellite imagery and compare land-cover changes.",
+    "GeoMind AI": "Ask questions about selected regions and connected datasets.",
+    "Infrastructure": "Map infrastructure assets and manage field observations.",
+    "Monitoring": "Track geographic indicators and compare changes over time.",
+    "Reports": "Create sourced analytical reports and export results.",
+    "Settings": "Manage your workspace preferences and account configuration."
+  };
+  return <div className="coming-soon panel"><span className="coming-icon">✧</span><p className="panel-kicker">GEOVANTA WORKSPACE</p><h2>{section}</h2><p>{descriptions[section] || "This workspace is being prepared."}</p><span className="coming-label">PLANNED MODULE · NOT YET IMPLEMENTED</span></div>;
 }
 
 export default function App() {
-  const [api, setApi] = useState({ state: "Checking", detail: "Contacting Express API…" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch(`${API_BASE_URL}/health`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`API returned HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((data) => setApi({
-        state: "Online",
-        detail: `API responding · Database: ${data.database || "status unavailable"}`
-      }))
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          setApi({ state: "Offline", detail: error.message || "Could not reach the API." });
-        }
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  return (
-    <main className="page-shell">
-      <nav className="topbar">
-        <a className="brand" href="/" aria-label="GeoVanta home">
-          <span className="brand-mark">G</span>
-          <span>GeoVanta</span>
-        </a>
-        <span className="environment">DEVELOPER PREVIEW</span>
-      </nav>
-
-      <section className="hero">
-        <p className="eyebrow">GEOSPATIAL INTELLIGENCE PLATFORM</p>
-        <h1>Understand places.<br /><span>Predict risks.</span></h1>
-        <p className="hero-copy">
-          A new foundation for exploring geographic data, understanding environmental
-          change and making better-informed decisions.
-        </p>
-        <div className="hero-actions">
-          <a className="primary-button" href="#services">Check system status <span>↓</span></a>
-          <span className="version">Foundation release · v0.1.0</span>
-        </div>
-      </section>
-
-      <section id="services" className="services">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">SYSTEM FOUNDATION</p>
-            <h2>Service health</h2>
-          </div>
-          <span className="live-indicator"><i /> LOCAL ENVIRONMENT</span>
-        </div>
-        <div className="status-grid">
-          <Status label="React Client" state="Online" detail="Vite development server is serving this application." />
-          <Status label="Express API" state={api.state} detail={api.detail} />
-          <Status label="Python AI Engine" state="Not checked" detail="FastAPI health endpoint will be verified separately." />
-        </div>
-      </section>
-
-      <footer>
-        <span>GEOVANTA</span>
-        <span>Built for explainable geospatial intelligence.</span>
-      </footer>
+  const [active, setActive] = useState("Overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  return <div className="app-shell">
+    <Sidebar active={active} onNavigate={setActive} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <main className="app-main">
+      <Topbar active={active} onMenu={() => setSidebarOpen(true)} />
+      <div className="content-wrap">
+        {active === "Overview" ? <DashboardContent /> : <Placeholder section={active} />}
+      </div>
+      <footer className="app-footer"><span>© 2026 GEOVANTA</span><span>Geospatial intelligence, with context.</span><span>v0.1.0 · Developer preview</span></footer>
     </main>
-  );
+  </div>;
 }
