@@ -19,6 +19,5 @@ userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-userSchema.index({ email: 1 }, { unique: true });
 
 export default mongoose.model("User", userSchema);
