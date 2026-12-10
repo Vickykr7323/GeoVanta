@@ -51,8 +51,7 @@ export async function searchSatelliteScenes(req, res, next) {
       intersects: region.geometry,
       datetime: `${startDate}T00:00:00Z/${endDate}T23:59:59Z`,
       limit,
-      query: { "eo:cloud_cover": { lte: cloudCover } },
-      sortby: [{ field: "properties.datetime", direction: "desc" }]
+      query: { "eo:cloud_cover": { lte: cloudCover } }
     };
 
     const response = await fetch(STAC_SEARCH_URL, {
@@ -73,7 +72,7 @@ export async function searchSatelliteScenes(req, res, next) {
         title: asset.title || key,
         type: asset.type || null,
         roles: Array.isArray(asset.roles) ? asset.roles : [],
-        href: asset.href || null
+        href: safeHttpsUrl(asset.href)
       }));
       return {
         id: item.id,
@@ -85,7 +84,7 @@ export async function searchSatelliteScenes(req, res, next) {
         processingLevel: properties["processing:level"] || null,
         geometry: item.geometry || null,
         bbox: item.bbox || null,
-        thumbnail: item.assets?.thumbnail?.href || item.links?.find((link) => link.rel === "preview")?.href || null,
+        thumbnail: safeHttpsUrl(item.assets?.thumbnail?.href || item.links?.find((link) => link.rel === "preview")?.href),
         assets
       };
     });
