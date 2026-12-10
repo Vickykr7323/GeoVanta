@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { geoApi } from "../services/geo.js";
+
+const INITIAL_CENTER = [85.1376, 25.5941];
+const osmStyle = {
+  version: 8,
+  sources: {
+    basemap: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
+    }
+  },
+  layers: [{ id: "basemap", type: "raster", source: "basemap", paint: { "raster-opacity": 1 } }]
+};
+const darkStyle = {
+  version: 8,
+  sources: {
+    basemap: {
+      type: "raster",
+      tiles: ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: '© OpenStreetMap contributors © <a href="https://carto.com/attributions">CARTO</a>'
+    }
+  },
+  layers: [{ id: "basemap", type: "raster", source: "basemap" }]
+};
+
+function toFeatureCollection(regions) {
+  return {
+    type: "FeatureCollection",
+    features: regions.map((region) => ({
+      type: "Feature",
+      id: region._id,
+      properties: { name: region.name },
+      geometry: region.geometry
+    }))
+  };
+}
+
+export default function GeoExplorer({ accessToken }) {
+  const mapContainer = useRef(null);
+  const mapRef = useRef(null);
+  const drawingRef = useRef(false);
+  const draftRef = useRef([]);
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState("");
+  const [regions, setRegions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [drawing, setDrawing] = useState(false);
+  const [draftCount, setDraftCount] = useState(0);
+  const [mapTheme, setMapTheme] = useState("streets");
+  const [saving, setSaving] = useState(false);
+
+  const refreshRegions = useCallback(async (id) => {
+    if (!id) { setRegions([]); return; }
+    const result = await geoApi.listRegions(accessToken, id);
+    setRegions(result.data || []);
+  }, [accessToken]);
+
+  useEffect(() => {
+    let alive = true;
+    geoApi.listProjects(accessToken)
+      .then((result) => {
+        if (!alive) return;
+        const items = result.data || [];
+        setProjects(items);
+        if (items[0]) setProjectId(items[0]._id);
+      })
+      .catch((err) => { if (alive) setError(err.message); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!projectId) { setRegions([]); return; }
+    refreshRegions(projectId).catch((err) => setError(err.message));
+  }, [projectId, refreshRegions]);
+
+  useEffect(() => {
+    if (!mapContainer.current || mapRef.current) return undefined;
+    const map = new maplibregl.Map({
+      container: mapContainer.current,
+      style: osmStyle,
+      center: INITIAL_CENTER,
+      zoom: 10,
+      attributionControl: true
+    });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
+    map.on("load", () => {
+      map.addSource("saved-regions", { type: "geojson", data: toFeatureCollection([]) });
+      map.addLayer({
+        id: "saved-region-fill", type: "fill", source: "saved-regions",
+        paint: { "fill-color": "#55d6b3", "fill-opacity": 0.2 }
+      });
+      map.addLayer({
+        id: "saved-region-outline", type: "line", source: "saved-regions",
+        paint: { "line-color": "#76e5c7", "line-width": 2 }
+      });
+      map.addSource("draft-region", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "draft-region-fill", type: "fill", source: "draft-region",
+        paint: { "fill-color": "#78bfff", "fill-opacity": 0.18 }
+      });
+      map.addLayer({
+        id: "draft-region-line", type: "line", source: "draft-region",
+        paint: { "line-color": "#8ccaff", "line-width": 2, "line-dasharray": [2, 2] }
+      });
+    });
+    map.on("click", (event) => {
+      if (!drawingRef.current) return;
+      const next = [...draftRef.current, [Number(event.lngLat.lng.toFixed(6)), Number(event.lngLat.lat.toFixed(6))]];
+      draftRef.current = next;
+      setDraftCount(next.length);
+      const source = map.getSource("draft-region");
+      if (source) {
+        const geometry = next.length >= 3
+          ? { type: "Polygon", coordinates: [[...next, next[0]]] }
+          : { type: "LineString", coordinates: next };
+        source.setData({ type: "Feature", properties: {}, geometry });
+      }
+    });
+    mapRef.current = map;
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const update = () => {
+      const source = map.getSource("saved-regions");
+      if (source) source.setData(toFeatureCollection(regions));
+    };
+    if (map.isStyleLoaded()) update();
+    else map.once("load", update);
+  }, [regions]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const applyStyle = () => {
+      map.setStyle(mapTheme === "dark" ? darkStyle : osmStyle);
+      map.once("style.load", () => {
+        map.addSource("saved-regions", { type: "geojson", data: toFeatureCollection(regions) });
+        map.addLayer({ id: "saved-region-fill", type: "fill", source: "saved-regions", paint: { "fill-color": "#55d6b3", "fill-opacity": 0.2 } });
+        map.addLayer({ id: "saved-region-outline", type: "line", source: "saved-regions", paint: { "line-color": "#76e5c7", "line-width": 2 } });
+        map.addSource("draft-region", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({ id: "draft-region-fill", type: "fill", source: "draft-region", paint: { "fill-color": "#78bfff", "fill-opacity": 0.18 } });
+        map.addLayer({ id: "draft-region-line", type: "line", source: "draft-region", paint: { "line-color": "#8ccaff", "line-width": 2, "line-dasharray": [2, 2] } });
+      });
+    };
+    applyStyle();
+  }, [mapTheme]);
+
+  async function handleCreateProject(event) {
+    event.preventDefault();
+    if (projectName.trim().length < 2) return;
+    setError(""); setNotice("");
+    try {
+      const result = await geoApi.createProject(accessToken, { name: projectName.trim(), domain: "other" });
+      setProjects((current) => [result.data, ...current]);
+      setProjectId(result.data._id);
+      setProjectName("");
+      setNotice("Project created. You can now draw a region.");
+    } catch (err) { setError(err.message); }
+  }
+
+  function startDrawing() {
+    if (!projectId) { setError("Create or select a project before drawing a region."); return; }
+    draftRef.current = [];
+    setDraftCount(0);
+    drawingRef.current = true;
+    setDrawing(true);
+    setError(""); setNotice("Click at least three points on the map to outline a polygon.");
+    const source = mapRef.current?.getSource("draft-region");
+    source?.setData({ type: "FeatureCollection", features: [] });
+    mapRef.current?.getCanvas().classList.add("map-drawing-cursor");
+  }
+
+  function cancelDrawing() {
+    drawingRef.current = false;
+    draftRef.current = [];
+    setDrawing(false);
+    setDraftCount(0);
+    const source = mapRef.current?.getSource("draft-region");
+    source?.setData({ type: "FeatureCollection", features: [] });
+    mapRef.current?.getCanvas().classList.remove("map-drawing-cursor");
+  }
+
+  async function saveRegion() {
+    const points = draftRef.current;
+    if (points.length < 3) { setError("A polygon needs at least three map points."); return; }
+    setSaving(true); setError("");
+    try {
+      const ring = [...points, points[0]];
+      await geoApi.createRegion(accessToken, projectId, {
+        name: `Region ${regions.length + 1}`,
+        geometry: { type: "Polygon", coordinates: [ring] },
+        source: "GeoExplorer map drawing"
+      });
+      cancelDrawing();
+      await refreshRegions(projectId);
+      setNotice("Region saved to your project.");
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+
+  async function searchLocation(event) {
+    event.preventDefault();
+    if (!searchText.trim()) return;
+    setError("");
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(searchText.trim())}`);
+      if (!response.ok) throw new Error("Location search is temporarily unavailable.");
+      const results = await response.json();
+      if (!results.length) throw new Error("No matching location found.");
+      const item = results[0];
+      mapRef.current?.flyTo({ center: [Number(item.lon), Number(item.lat)], zoom: 13, essential: true });
+      setNotice(`Moved to ${item.display_name.split(",").slice(0, 2).join(",")}.`);
+    } catch (err) { setError(err.message); }
+  }
+
+  function zoomToIndia() {
+    mapRef.current?.flyTo({ center: INITIAL_CENTER, zoom: 5, essential: true });
+  }
+
+  return <section className="geoexplorer">
+    <div className="explorer-heading">
+      <div><p className="panel-kicker">SPATIAL WORKSPACE</p><h1>GeoExplorer<span>.</span></h1><p>Explore places, draw boundaries and save geographic regions.</p></div>
+      <span className="explorer-live"><i /> MAP ENGINE READY</span>
+    </div>
+
+    <div className="explorer-toolbar">
+      <div className="explorer-project">
+        <label htmlFor="geo-project">ACTIVE PROJECT</label>
+        <select id="geo-project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">Select a project</option>
+          {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
+        </select>
+      </div>
+      <form className="explorer-create" onSubmit={handleCreateProject}>
+        <input aria-label="New project name" placeholder="New project name…" value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={120} />
+        <button type="submit" disabled={projectName.trim().length < 2}>+ Project</button>
+      </form>
+    </div>
+
+    {error && <p className="explorer-alert error" role="alert">{error}</p>}
+    {notice && <p className="explorer-alert notice" role="status">{notice}</p>}
+
+    <div className="explorer-map-panel">
+      <div className="explorer-map-toolbar">
+        <form className="map-search" onSubmit={searchLocation}>
+          <span>⌕</span><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search a city or place…" aria-label="Search a city or place" />
+          <button type="submit">Search</button>
+        </form>
+        <div className="map-toolbar-actions">
+          <select aria-label="Map style" value={mapTheme} onChange={(event) => setMapTheme(event.target.value)}>
+            <option value="streets">OpenStreetMap</option><option value="dark">Dark map</option>
+          </select>
+          <button type="button" onClick={zoomToIndia}>Reset view</button>
+        </div>
+      </div>
+      <div className="explorer-map-layout">
+        <div className="live-map" ref={mapContainer} aria-label="Interactive geographic map" />
+        <aside className="map-side-panel">
+          <div className="map-side-section">
+            <span className="panel-kicker">DRAWING TOOLS</span>
+            {!drawing ? <button className="draw-start" type="button" onClick={startDrawing}>＋ Draw polygon</button> : <>
+              <p className="draw-instruction">Click on the map to add boundary points.</p>
+              <p className="draw-counter">{draftCount} <span>points added</span></p>
+              <button className="draw-save" type="button" disabled={draftCount < 3 || saving} onClick={saveRegion}>{saving ? "Saving…" : "Save region"}</button>
+              <button className="draw-cancel" type="button" onClick={cancelDrawing}>Cancel drawing</button>
+            </>}
+          </div>
+          <div className="map-side-section">
+            <span className="panel-kicker">PROJECT LAYERS</span>
+            <div className="layer-row"><i className="layer-swatch saved" /><span>Saved regions</span><strong>{regions.length}</strong></div>
+            <div className="layer-row"><i className="layer-swatch draft" /><span>Draft boundary</span><strong>{draftCount ? "Active" : "—"}</strong></div>
+          </div>
+          <div className="map-side-section saved-region-list">
+            <span className="panel-kicker">SAVED REGIONS</span>
+            {loading ? <p className="empty-layer">Loading projects…</p> :
+              !projectId ? <p className="empty-layer">Create a project to start mapping.</p> :
+              regions.length === 0 ? <p className="empty-layer">No regions yet. Draw your first boundary.</p> :
+              regions.map((region) => <div className="saved-region" key={region._id}><span>⌖</span><div><strong>{region.name}</strong><small>{region.geometry.type}</small></div></div>)}
+          </div>
+          <p className="map-data-note">Map tiles © their respective providers. Search powered by OpenStreetMap Nominatim.</p>
+        </aside>
+      </div>
+    </div>
+    <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>Polygon drawing · Project-scoped storage</span></div>
+  </section>;
+}
