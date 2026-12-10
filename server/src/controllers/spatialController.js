@@ -93,11 +93,15 @@ export async function nearestObservations(req, res, next) {
 
 export async function measureGeometry(req, res, next) {
   try {
+    const project = await findOwnedProject(req.params.projectId, req.user._id);
+    if (!project) return res.status(404).json({ success: false, message: "Project not found." });
     const geometry = req.body.geometry?.type === "Feature" ? req.body.geometry.geometry : req.body.geometry;
     if (!geometry || !polygonTypes.has(geometry.type)) {
       return res.status(400).json({ success: false, message: "Measurement currently supports Polygon and MultiPolygon GeoJSON geometry." });
     }
-    const squareMeters = turfArea({ type: "Feature", properties: {}, geometry });
+    let squareMeters;
+    try { squareMeters = turfArea({ type: "Feature", properties: {}, geometry }); }
+    catch { return res.status(400).json({ success: false, message: "The supplied GeoJSON polygon is invalid." }); }
     if (!Number.isFinite(squareMeters) || squareMeters <= 0) {
       return res.status(400).json({ success: false, message: "The supplied polygon could not be measured." });
     }
@@ -116,6 +120,8 @@ export async function measureGeometry(req, res, next) {
 
 export async function measureDistance(req, res, next) {
   try {
+    const project = await findOwnedProject(req.params.projectId, req.user._id);
+    if (!project) return res.status(404).json({ success: false, message: "Project not found." });
     const { from, to } = req.body;
     if (!validPoint(from) || !validPoint(to)) {
       return res.status(400).json({ success: false, message: "Provide from and to as [longitude, latitude] coordinate pairs." });
