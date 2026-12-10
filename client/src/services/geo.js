@@ -23,5 +23,6 @@ export const geoApi = {
   intersectingRegions: (token, projectId, regionId) => request(`/projects/${projectId}/spatial/intersecting-regions?regionId=${encodeURIComponent(regionId)}`, token),
   measureArea: (token, projectId, geometry) => request(`/projects/${projectId}/spatial/measure-area`, token, { method: "POST", body: JSON.stringify({ geometry }) }),
   nearestObservations: (token, projectId, longitude, latitude) => request(`/projects/${projectId}/spatial/nearest-observations?lng=${longitude}&lat=${latitude}`, token),
-  searchSatelliteScenes: (token, projectId, params) => { const query = new URLSearchParams(params).toString(); return request(`/projects/${projectId}/satellite/scenes?${query}`, token); }
+  searchSatelliteScenes: (token, projectId, params) => { const query = new URLSearchParams(params).toString(); return request(`/projects/${projectId}/satellite/scenes?${query}`, token); },
+  createNdviPreview: (token, projectId, body) => request(`/projects/${projectId}/satellite/ndvi`, token, { method: "POST", body: JSON.stringify(body) })
 };
