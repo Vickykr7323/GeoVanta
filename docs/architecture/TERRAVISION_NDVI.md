@@ -9,10 +9,11 @@ The private Python AI Engine exposes an authenticated NDVI preview processor, or
 1. Express authenticates the user and verifies ownership of the project and saved region.
 2. Express retrieves the selected STAC item from the fixed Earth Search catalog.
 3. Express resolves the collection's approved red and NIR assets; clients must never supply asset URLs directly.
-4. Express calls the private FastAPI service with the internal shared key.
+4. Express calls the private FastAPI service with the internal shared key and the STAC raster-band scale/offset metadata when available.
 5. Rasterio reads the remote COGs and clips them to the region.
-6. NumPy calculates NDVI for valid pixels.
-7. The API returns minimum, maximum, mean, median, valid-pixel count and a PNG preview.
+6. SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded from the valid-pixel mask; water class 6 remains measurable.
+7. NumPy calculates NDVI for valid pixels and summarizes indicative ranges: negative, 0–0.2, 0.2–0.4, 0.4–0.6 and above 0.6.
+8. The API returns minimum, maximum, mean, median, valid-pixel count, SCL-masked count, class percentages, preview coordinates and a PNG preview. GeoExplorer displays the preview as a MapLibre image overlay.
 
 ## Python endpoint
 
@@ -20,7 +21,7 @@ The private Python AI Engine exposes an authenticated NDVI preview processor, or
 
 Header: `X-GeoVanta-Internal-Key`
 
-Body fields: `red_url`, `nir_url`, and GeoJSON `geometry`.
+Body fields: `red_url`, `nir_url`, `scl_url`, optional `red_scale`, `red_offset`, `nir_scale`, `nir_offset`, and GeoJSON `geometry`.
 
 The service restricts URLs to HTTPS on the approved Sentinel COG host, requires valid WGS84 Polygon/MultiPolygon geometry, caps geometry area and output pixels, and applies a GDAL remote-read timeout.
 
@@ -33,8 +34,9 @@ Zero/near-zero denominators, masked pixels and non-finite values are excluded fr
 ## Limitations and next work
 
 - The Express endpoint and GeoExplorer action are integrated; the live end-to-end workflow still requires local configuration and runtime verification.
-- Cloud/shadow masking is not included.
+- SCL masking is included, but the SCL algorithm can misclassify pixels and does not remove every atmospheric or adjacency effect.
 - Red/NIR grid mismatch currently returns a validation error rather than silently resampling.
-- Provider-specific reflectance offsets and scaling must be checked against the actual STAC asset metadata and processing baseline.
+- Reflectance scale and offset are read from the STAC `raster:bands` fields when available; the Earth Search collection documentation explains that processing baseline changes can require offsets and that asset metadata indicates whether an offset has already been applied.
 - Results are returned as a preview and statistics; no persistent GeoTIFF, object storage or processing-job record is created yet.
+- NDVI class thresholds are indicative display ranges, not universal ecological cut-offs.
 - A production deployment must keep FastAPI private and rotate the internal shared secret.
