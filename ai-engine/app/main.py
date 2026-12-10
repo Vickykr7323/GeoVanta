@@ -11,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 from pydantic import BaseModel, Field
+from rasterio.errors import WindowError
 from rasterio.features import geometry_window
 from rasterio.mask import mask
 from rasterio.warp import transform_geom
@@ -109,7 +110,10 @@ def read_clipped_band(url: str, geometry: dict):
             raise HTTPException(status_code=422, detail="Raster asset has no coordinate reference system.")
         projected_geometry = transform_geom("EPSG:4326", dataset.crs, geometry, precision=6)
         # Estimate the crop window before reading pixels to enforce the memory cap early.
-        window = geometry_window(dataset, [projected_geometry]).round_offsets().round_lengths()
+        try:
+            window = geometry_window(dataset, [projected_geometry]).round_offsets().round_lengths()
+        except WindowError as exc:
+            raise HTTPException(status_code=422, detail="The selected region does not overlap this raster asset.") from exc
         if window.width <= 0 or window.height <= 0:
             raise HTTPException(status_code=422, detail="The selected region does not overlap this raster asset.")
         if window.width * window.height > MAX_PIXELS:
