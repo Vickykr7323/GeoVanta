@@ -363,7 +363,7 @@ export default function GeoExplorer({ accessToken }) {
     ndviDelta > 0.05 ? "Higher mean NDVI" :
     ndviDelta < -0.05 ? "Lower mean NDVI" : "Little net change";
   const trendMagnitude = ndviDelta === null ? "" :
-    `${ndviDelta > 0 ? "+" : ""}${ndviDelta.toFixed(4)} NDVI points`;
+    `${ndviDelta > 0 ? "+" : ""}${ndviDelta.toFixed(4)} NDVI units`;
 
   return <section className="geoexplorer">
     <div className="explorer-heading">
