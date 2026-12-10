@@ -61,6 +61,12 @@ export default function GeoExplorer({ accessToken }) {
   const [analysisRegionId, setAnalysisRegionId] = useState("");
   const [analysisSummary, setAnalysisSummary] = useState("");
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [satelliteStart, setSatelliteStart] = useState("2026-01-01");
+  const [satelliteEnd, setSatelliteEnd] = useState("2026-12-11");
+  const [cloudCover, setCloudCover] = useState("30");
+  const [satelliteLoading, setSatelliteLoading] = useState(false);
+  const [satelliteResults, setSatelliteResults] = useState([]);
+  const [satelliteMessage, setSatelliteMessage] = useState("");
 
   const refreshRegions = useCallback(async (id) => {
     if (!id) { setRegions([]); return; }
@@ -221,6 +227,23 @@ export default function GeoExplorer({ accessToken }) {
     finally { setAnalysisLoading(false); }
   }
 
+  async function searchSatellite() {
+    if (!projectId || !analysisRegionId) { setError("Select a project and saved polygon region first."); return; }
+    setSatelliteLoading(true); setError(""); setSatelliteMessage(""); setSatelliteResults([]);
+    try {
+      const result = await geoApi.searchSatelliteScenes(accessToken, projectId, {
+        regionId: analysisRegionId,
+        startDate: satelliteStart,
+        endDate: satelliteEnd,
+        cloudCover,
+        limit: "10"
+      });
+      setSatelliteResults(result.data.items || []);
+      setSatelliteMessage(`${result.data.count} Sentinel-2 scene(s) found for ${result.data.region.name}.`);
+    } catch (err) { setError(err.message); }
+    finally { setSatelliteLoading(false); }
+  }
+
   async function searchLocation(event) {
     event.preventDefault();
     if (!searchText.trim()) return;
@@ -318,6 +341,35 @@ export default function GeoExplorer({ accessToken }) {
       {analysisLoading && <p className="spatial-analysis-result">Running spatial query…</p>}
       {analysisSummary && <p className="spatial-analysis-result" role="status">{analysisSummary}</p>}
     </section>
-    <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB geospatial queries · Turf.js measurements</span></div>
+    <section className="satellite-search-panel">
+      <div className="satellite-panel-heading">
+        <div><p className="panel-kicker">TERRAVISION · EARTH OBSERVATION</p><h2>Satellite scene discovery</h2><p>Search Sentinel-2 Level-2A imagery that intersects your selected saved region.</p></div>
+        <span className="satellite-source">STAC CATALOG</span>
+      </div>
+      <div className="satellite-search-controls">
+        <label>FROM<input type="date" value={satelliteStart} max={satelliteEnd} onChange={(event) => setSatelliteStart(event.target.value)} /></label>
+        <label>TO<input type="date" value={satelliteEnd} min={satelliteStart} onChange={(event) => setSatelliteEnd(event.target.value)} /></label>
+        <label>MAX CLOUD COVER<input type="number" min="0" max="100" value={cloudCover} onChange={(event) => setCloudCover(event.target.value)} /></label>
+        <button type="button" onClick={searchSatellite} disabled={satelliteLoading || !analysisRegionId}>{satelliteLoading ? "Searching…" : "Search satellite scenes"}</button>
+      </div>
+      {satelliteMessage && <p className="satellite-result-message" role="status">{satelliteMessage}</p>}
+      {satelliteResults.length > 0 && <div className="satellite-results-grid">
+        {satelliteResults.map((scene) => <article className="satellite-scene" key={scene.id}>
+          {scene.thumbnail ? <img src={scene.thumbnail} alt="Satellite scene preview" loading="lazy" /> : <div className="satellite-no-preview">SENTINEL-2</div>}
+          <div className="satellite-scene-body">
+            <strong>{scene.id}</strong>
+            <span>{scene.datetime ? new Date(scene.datetime).toLocaleString() : "Acquisition date unavailable"}</span>
+            <span>Cloud cover: {scene.cloudCover == null ? "Not reported" : `${scene.cloudCover.toFixed(1)}%`}</span>
+            <span>Platform: {scene.platform || "Sentinel-2"}</span>
+            <details><summary>Available assets ({scene.assets.length})</summary>
+              <ul>{scene.assets.slice(0, 12).map((asset) => <li key={asset.key}>{asset.href ? <a href={asset.href} target="_blank" rel="noreferrer">{asset.title}</a> : asset.title}</li>)}</ul>
+            </details>
+          </div>
+        </article>)}
+      </div>}
+      {satelliteMessage && satelliteResults.length === 0 && <p className="satellite-empty">No matching scenes. Try a wider date range or a higher cloud-cover threshold.</p>}
+      <p className="satellite-disclaimer">Catalog metadata and asset links only. This milestone does not download or process raster imagery yet. Data availability and access depend on the catalog provider.</p>
+    </section>
+    <div className="explorer-footnote"><span>GeoJSON · WGS84 coordinates</span><span>MongoDB spatial queries · STAC satellite catalog</span></div>
   </section>;
 }
