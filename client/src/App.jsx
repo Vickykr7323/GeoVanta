@@ -6,6 +6,7 @@ import MapPreview from "./components/MapPreview.jsx";
 import RiskOverview from "./components/RiskOverview.jsx";
 import ServiceHealth from "./components/ServiceHealth.jsx";
 import AuthPage from "./components/AuthPage.jsx";
+import GeoExplorer from "./components/GeoExplorer.jsx";
 import { authApi } from "./services/auth.js";
 
 function DashboardContent() {
@@ -16,10 +17,10 @@ function DashboardContent() {
       <span className="preview-tag"><i /> FOUNDATION PREVIEW</span>
     </div>
     <div className="metric-grid">
-      <StatCard label="Analysis projects" value="—" note="No projects created yet" icon="⌘" tone="mint" />
-      <StatCard label="Mapped regions" value="—" note="Connect a region to begin" icon="⌖" tone="blue" />
+      <StatCard label="Analysis projects" value="—" note="Open GeoExplorer to create a project" icon="⌘" tone="mint" />
+      <StatCard label="Mapped regions" value="—" note="Draw and save GeoJSON regions" icon="⌖" tone="blue" />
       <StatCard label="Risk assessments" value="—" note="Requires validated datasets" icon="⌁" tone="violet" />
-      <StatCard label="Datasets connected" value="0" note="No external sources connected" icon="▤" tone="amber" />
+      <StatCard label="Datasets connected" value="0" note="Dataset registration is next" icon="▤" tone="amber" />
     </div>
     <div className="dashboard-main-grid"><MapPreview /><RiskOverview /></div>
     <ServiceHealth />
@@ -29,7 +30,6 @@ function DashboardContent() {
 
 function Placeholder({ section }) {
   const descriptions = {
-    "GeoExplorer": "Explore regions, inspect geographic layers and work with spatial data.",
     "GeoRisk AI": "Run explainable environmental and infrastructure risk assessments.",
     "TerraVision": "Analyze satellite imagery and compare land-cover changes.",
     "GeoMind AI": "Ask questions about selected regions and connected datasets.",
@@ -72,10 +72,12 @@ export default function App() {
     <Sidebar active={active} onNavigate={setActive} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     <main className="app-main">
       <Topbar active={active} onMenu={() => setSidebarOpen(true)} onLogout={handleLogout} user={session.user} />
-      <div className="content-wrap">
-        {active === "Overview" ? <DashboardContent /> : <Placeholder section={active} />}
+      <div className={active === "GeoExplorer" ? "content-wrap explorer-content" : "content-wrap"}>
+        {active === "Overview" ? <DashboardContent /> :
+          active === "GeoExplorer" ? <GeoExplorer accessToken={session.accessToken} /> :
+          <Placeholder section={active} />}
       </div>
-      <footer className="app-footer"><span>© 2026 GEOVANTA</span><span>Geospatial intelligence, with context.</span><span>v0.1.0 · Developer preview</span></footer>
+      <footer className="app-footer"><span>© 2026 GEOVANTA</span><span>Geospatial intelligence, with context.</span><span>v0.2.0 · Developer preview</span></footer>
     </main>
   </div>;
 }
