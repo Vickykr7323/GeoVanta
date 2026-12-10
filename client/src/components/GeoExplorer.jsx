@@ -347,6 +347,20 @@ export default function GeoExplorer({ accessToken }) {
     mapRef.current?.flyTo({ center: INITIAL_CENTER, zoom: 5, essential: true });
   }
 
+  const trendSeries = [...analysisHistory]
+    .filter((item) => item.sceneDate && Number.isFinite(Number(item.statistics?.mean)))
+    .sort((a, b) => new Date(a.sceneDate) - new Date(b.sceneDate));
+  const firstTrend = trendSeries[0];
+  const latestTrend = trendSeries[trendSeries.length - 1];
+  const ndviDelta = firstTrend && latestTrend
+    ? Number(latestTrend.statistics.mean) - Number(firstTrend.statistics.mean)
+    : null;
+  const trendLabel = ndviDelta === null ? "" :
+    ndviDelta > 0.05 ? "Higher mean NDVI" :
+    ndviDelta < -0.05 ? "Lower mean NDVI" : "Little net change";
+  const trendMagnitude = ndviDelta === null ? "" :
+    `${ndviDelta > 0 ? "+" : ""}${ndviDelta.toFixed(4)} NDVI points`;
+
   return <section className="geoexplorer">
     <div className="explorer-heading">
       <div><p className="panel-kicker">SPATIAL WORKSPACE</p><h1>GeoExplorer<span>.</span></h1><p>Explore places, draw boundaries and save geographic regions.</p></div>
@@ -473,6 +487,31 @@ export default function GeoExplorer({ accessToken }) {
             </article>)}
           </div>}
         {historyMessage && <p className="satellite-history-error" role="status">{historyMessage}</p>}
+      </section>
+      <section className="satellite-trend-panel">
+        <div className="satellite-history-heading">
+          <div><p className="panel-kicker">PHASE 7E · MULTI-DATE MONITORING</p><h3>Vegetation trend</h3><p>Compare saved mean NDVI summaries across acquisition dates.</p></div>
+          <span>{trendSeries.length} DATED SCENES</span>
+        </div>
+        {trendSeries.length < 2 ? <p className="satellite-history-empty">Save NDVI analyses from at least two different dates for this boundary to view a trend.</p> : <>
+          <div className="trend-summary">
+            <div><small>EARLIEST · {new Date(firstTrend.sceneDate).toLocaleDateString()}</small><strong>{Number(firstTrend.statistics.mean).toFixed(4)}</strong></div>
+            <div><small>LATEST · {new Date(latestTrend.sceneDate).toLocaleDateString()}</small><strong>{Number(latestTrend.statistics.mean).toFixed(4)}</strong></div>
+            <div><small>NET DIFFERENCE</small><strong className={ndviDelta > 0.0001 ? "trend-positive" : ndviDelta < -0.0001 ? "trend-negative" : ""}>{trendMagnitude}</strong><span>{trendLabel}</span></div>
+          </div>
+          <div className="trend-bars" role="img" aria-label="Mean NDVI values by satellite acquisition date">
+            {trendSeries.map((item) => {
+              const value = Math.max(-1, Math.min(1, Number(item.statistics.mean)));
+              const height = Math.max(3, ((value + 1) / 2) * 100);
+              return <div className="trend-bar-item" key={item._id} title={`${new Date(item.sceneDate).toLocaleDateString()}: mean NDVI ${value.toFixed(4)}`}>
+                <div className="trend-bar-track"><i style={{ height: `${height}%` }} /></div>
+                <strong>{value.toFixed(2)}</strong>
+                <small>{new Date(item.sceneDate).toLocaleDateString(undefined, { month: "short", year: "2-digit" })}</small>
+              </div>;
+            })}
+          </div>
+          <p className="satellite-disclaimer">This is an area-level summary trend using each scene's mean NDVI. It does not identify where vegetation changed within the boundary. Scene coverage, season, atmosphere and remaining classification errors can affect comparisons.</p>
+        </>}
       </section>
       {ndviResult && <section className="ndvi-result-panel">
         <div>
