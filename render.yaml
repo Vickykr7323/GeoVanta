@@ -4,7 +4,7 @@ services:
   - type: web
     name: geovanta-api
     runtime: node
-    plan: starter
+    plan: 0.5c-512mb
     region: singapore
     rootDir: server
     buildCommand: npm install
@@ -31,7 +31,7 @@ services:
   - type: web
     name: geovanta-ai
     runtime: python
-    plan: starter
+    plan: 1c-2g
     region: singapore
     rootDir: ai-engine
     buildCommand: pip install -r requirements.txt
