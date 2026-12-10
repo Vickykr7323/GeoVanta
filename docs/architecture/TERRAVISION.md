@@ -2,7 +2,7 @@
 
 ## Scope
 
-This milestone adds authenticated discovery of Sentinel-2 Level-2A satellite scenes for a saved GeoVanta polygon. It searches catalog metadata and displays scene details and available asset links. It does not download, store, render or process raster data.
+This milestone adds authenticated discovery of Sentinel-2 Level-2A satellite scenes for a saved GeoVanta polygon. It searches catalog metadata and displays scene details and available asset links. The follow-on NDVI preview milestone adds authenticated red/NIR raster processing through the private Python AI Engine; see TERRAVISION_NDVI.md.
 
 ## Data catalog
 
@@ -68,7 +68,6 @@ Asset links point to the catalog's referenced assets. This UI does not download 
 
 - Raster downloads or object-storage persistence.
 - GeoTIFF/COG processing and visualization.
-- NDVI or other spectral-index computation.
 - Cloud/shadow masking and pixel-quality assessment.
 - Time-series comparison and land-cover classification.
 - Persistent scene records, processing jobs, retry queue and provenance audit trail.
