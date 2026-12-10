@@ -197,3 +197,73 @@ a { color: inherit; text-decoration: none; }
 .logout-button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: #9db0bf; font-size: 9px; }
 .logout-button:hover { border-color: rgba(115,223,196,.35); color: #8ce5d0; }
 @media(max-width:500px) { .auth-card { padding: 25px 20px; } .auth-brand { top: 20px; left: 18px; } .auth-card h1 { font-size: 26px; } }
+
+/* GeoExplorer */
+.explorer-content { max-width: 1800px; padding-top: 25px; }
+.geoexplorer { min-width: 0; }
+.explorer-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin-bottom:20px; }
+.explorer-heading h1 { margin:7px 0 4px; font:750 clamp(25px,3vw,32px) Manrope,sans-serif; letter-spacing:-1.2px; }
+.explorer-heading h1 span { color:var(--mint); }
+.explorer-heading p:last-child { margin:0; color:#8da2b2; font-size:11px; }
+.explorer-live { display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid rgba(117,223,196,.17); border-radius:5px; color:#8bdcc8; font-size:8px; font-weight:750; letter-spacing:.8px; white-space:nowrap; }
+.explorer-live i { width:6px; height:6px; border-radius:50%; background:#75dfc4; box-shadow:0 0 8px #75dfc477; }
+.explorer-toolbar { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; padding:13px; margin-bottom:12px; border:1px solid var(--line); border-radius:9px; background:#101e2c; }
+.explorer-project { display:flex; flex-direction:column; gap:6px; min-width:180px; }
+.explorer-project label { color:#7891a3; font-size:8px; font-weight:750; letter-spacing:1px; }
+.explorer-project select,.explorer-create input,.map-search input,.map-toolbar-actions select { min-height:36px; padding:0 10px; border:1px solid rgba(160,184,207,.17); border-radius:5px; outline:none; background:#0a1926; color:#dce9f2; font:10px "DM Sans",sans-serif; }
+.explorer-create { display:flex; gap:7px; }
+.explorer-create input { width:190px; }
+.explorer-create button,.map-search button { padding:0 13px; border:0; border-radius:5px; background:#75dfc4; color:#09232b; font-size:9px; font-weight:750; }
+.explorer-create button:disabled { opacity:.5; cursor:not-allowed; }
+.explorer-alert { padding:10px 12px; border-radius:5px; font-size:10px; }
+.explorer-alert.error { border:1px solid #b85f5f55; background:#9e45451b; color:#f0a4a0; }
+.explorer-alert.notice { border:1px solid #75dfc433; background:#75dfc40d; color:#91e4d0; }
+.explorer-map-panel { overflow:hidden; border:1px solid var(--line); border-radius:10px; background:#101d2b; }
+.explorer-map-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-bottom:1px solid var(--line); }
+.map-search { display:flex; align-items:center; gap:8px; min-width:220px; flex:1; }
+.map-search>span { color:#8fdcc9; font-size:18px; }
+.map-search input { width:100%; max-width:350px; }
+.map-search button { min-height:34px; }
+.map-toolbar-actions { display:flex; gap:7px; }
+.map-toolbar-actions select,.map-toolbar-actions button { min-height:34px; padding:0 9px; border:1px solid var(--line); border-radius:5px; background:#142536; color:#aebfcb; font-size:9px; }
+.explorer-map-layout { display:grid; grid-template-columns:minmax(0,1fr) 250px; min-height:560px; }
+.live-map { min-height:560px; background:#102332; }
+.map-side-panel { display:flex; flex-direction:column; border-left:1px solid var(--line); background:#0e1b29; }
+.map-side-section { padding:15px 13px; border-bottom:1px solid var(--line); }
+.draw-start,.draw-save,.draw-cancel { display:block; width:100%; min-height:34px; margin-top:11px; border:1px solid rgba(117,223,196,.2); border-radius:5px; background:rgba(117,223,196,.1); color:#8ce5d0; font-size:9px; font-weight:700; }
+.draw-save { background:#75dfc4; color:#09232b; }
+.draw-save:disabled { opacity:.45; cursor:not-allowed; }
+.draw-cancel { margin-top:6px; border-color:var(--line); background:transparent; color:#9aafbf; }
+.draw-instruction { color:#8da4b4; font-size:9px; line-height:1.5; }
+.draw-counter { margin:8px 0; color:#8ce5d0; font:700 20px Manrope,sans-serif; }
+.draw-counter span { color:#8198a9; font:400 9px "DM Sans",sans-serif; }
+.layer-row { display:flex; align-items:center; gap:8px; margin-top:13px; color:#a9bac7; font-size:9px; }
+.layer-row strong { margin-left:auto; color:#d9e7ef; font-size:9px; }
+.layer-swatch { width:9px; height:9px; border-radius:2px; }
+.layer-swatch.saved { background:#75dfc4; }.layer-swatch.draft { background:#82bdff; }
+.saved-region-list { flex:1; }
+.saved-region { display:flex; align-items:center; gap:9px; padding:10px 0; border-bottom:1px solid var(--line); color:#8ce5d0; }
+.saved-region>span { font-size:17px; }
+.saved-region div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.saved-region strong { overflow:hidden; color:#d4e1e9; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.saved-region small { color:#758c9e; font-size:8px; }
+.empty-layer { color:#788e9f; font-size:9px; line-height:1.6; }
+.map-data-note { padding:12px; margin:auto 0 0; color:#657d8e; font-size:8px; line-height:1.6; }
+.explorer-footnote { display:flex; justify-content:space-between; gap:12px; padding:12px 2px; color:#72889a; font-size:8px; }
+.map-drawing-cursor { cursor:crosshair !important; }
+.maplibregl-ctrl-group { overflow:hidden; border:1px solid #ffffff20 !important; border-radius:6px !important; background:#102333 !important; }
+.maplibregl-ctrl-group button { filter:invert(.8); }
+.maplibregl-ctrl-attrib { background:#0b1a27cc !important; color:#b4c5d0 !important; }
+.maplibregl-ctrl-attrib a { color:#8edcc9 !important; }
+@media(max-width:1000px) { .explorer-map-layout { grid-template-columns:minmax(0,1fr) 220px; } .live-map { min-height:500px; } }
+@media(max-width:760px) {
+  .explorer-heading { align-items:flex-start; flex-direction:column; }
+  .explorer-toolbar { align-items:stretch; flex-direction:column; }
+  .explorer-create input { flex:1; width:100%; }
+  .explorer-map-toolbar { align-items:stretch; flex-direction:column; }
+  .map-toolbar-actions { justify-content:space-between; }
+  .explorer-map-layout { grid-template-columns:1fr; }
+  .live-map { min-height:420px; }
+  .map-side-panel { border-top:1px solid var(--line); border-left:0; }
+  .explorer-footnote { flex-direction:column; }
+}
