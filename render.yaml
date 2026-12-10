@@ -1,0 +1,65 @@
+# GeoVanta production topology for Render.
+# Set MONGODB_URI in the Render Dashboard to a MongoDB Atlas connection string.
+services:
+  - type: web
+    name: geovanta-api
+    runtime: node
+    plan: starter
+    region: singapore
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN
+        fromService:
+          type: web
+          name: geovanta-web
+          property: host
+      - key: AI_ENGINE_URL
+        fromService:
+          type: web
+          name: geovanta-ai
+          property: host
+      - fromGroup: geovanta-internal
+
+  - type: web
+    name: geovanta-ai
+    runtime: python
+    plan: starter
+    region: singapore
+    rootDir: ai-engine
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: geovanta-internal
+
+  - type: web
+    name: geovanta-web
+    runtime: static
+    plan: starter
+    region: singapore
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_HOST
+        fromService:
+          type: web
+          name: geovanta-api
+          property: host
+
+envVarGroups:
+  - name: geovanta-internal
+    envVars:
+      - key: GEOVANTA_INTERNAL_API_KEY
+        generateValue: true
