@@ -33,10 +33,10 @@ Zero/near-zero denominators, masked pixels and non-finite values are excluded fr
 
 ## Limitations and next work
 
-- The Express endpoint and GeoExplorer action are integrated; the live end-to-end workflow still requires local configuration and runtime verification.
+- The authenticated Express endpoint, persistent analysis record, history/detail APIs and GeoExplorer history panel are integrated; the live end-to-end workflow still requires local configuration and runtime verification.
 - SCL masking is included, but the SCL algorithm can misclassify pixels and does not remove every atmospheric or adjacency effect.
 - Red/NIR grid mismatch currently returns a validation error rather than silently resampling.
 - Reflectance scale and offset are read from the STAC `raster:bands` fields when available; the Earth Search collection documentation explains that processing baseline changes can require offsets and that asset metadata indicates whether an offset has already been applied.
-- Results are returned as a preview and statistics; no persistent GeoTIFF, object storage or processing-job record is created yet.
+- Completed preview statistics, class percentages, provenance and a bounded Base64 PNG are persisted in the project-scoped SatelliteAnalysis collection. Full-resolution GeoTIFF/object-storage output and processing-job queues are not included yet.
 - NDVI class thresholds are indicative display ranges, not universal ecological cut-offs.
 - A production deployment must keep FastAPI private and rotate the internal shared secret.
