@@ -331,7 +331,7 @@ export async function getSatelliteAnalysis(req, res, next) {
       _id: analysisId,
       project: project._id,
       owner: req.user._id
-    }).lean();
+    }).select("+previewPngBase64").lean();
     if (!analysis) return res.status(404).json({ success: false, message: "Satellite analysis not found." });
 
     res.json({
