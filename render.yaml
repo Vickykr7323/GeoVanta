@@ -46,8 +46,6 @@ services:
   - type: web
     name: geovanta-web
     runtime: static
-    plan: starter
-    region: singapore
     rootDir: client
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
