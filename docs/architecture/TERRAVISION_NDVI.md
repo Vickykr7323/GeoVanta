@@ -2,13 +2,13 @@
 
 ## Milestone scope
 
-The private Python AI Engine exposes an authenticated NDVI preview processor, orchestrated by the authenticated Express API and surfaced in GeoExplorer. Express retrieves approved red and near-infrared (NIR) COG assets from the fixed Sentinel-2 catalog, then sends them with the saved region geometry to the private processor. The processor clips both bands to the region, verifies alignment, calculates NDVI and returns summary statistics and a small PNG preview.
+The private Python AI Engine exposes an authenticated NDVI preview processor, orchestrated by the authenticated Express API and surfaced in GeoExplorer. Express retrieves approved red and near-infrared (NIR) COG assets from the fixed Sentinel-2 catalog, then sends them with the saved region geometry to the private processor. The processor clips red, NIR and SCL assets to the region, aligns SCL to the red-band grid, masks low-quality pixels, verifies red/NIR alignment, calculates NDVI and returns summary statistics, indicative classes and a georeferenced PNG preview.
 
 ## Processing flow
 
 1. Express authenticates the user and verifies ownership of the project and saved region.
 2. Express retrieves the selected STAC item from the fixed Earth Search catalog.
-3. Express resolves the collection's approved red and NIR assets; clients must never supply asset URLs directly.
+3. Express resolves the collection's approved red, NIR and SCL assets; clients must never supply asset URLs directly.
 4. Express calls the private FastAPI service with the internal shared key and the STAC raster-band scale/offset metadata when available.
 5. Rasterio reads the remote COGs and clips them to the region.
 6. SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded from the valid-pixel mask; water class 6 remains measurable.
