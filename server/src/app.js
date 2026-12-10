@@ -8,7 +8,7 @@ import projectsRouter from "./routes/projects.js";
 const app = express();
 
 const configuredClientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
-const clientOrigin = /^https?:\\/\\//i.test(configuredClientOrigin)
+const clientOrigin = /^https?:\/\//i.test(configuredClientOrigin)
   ? configuredClientOrigin
   : `https://${configuredClientOrigin}`;
 
