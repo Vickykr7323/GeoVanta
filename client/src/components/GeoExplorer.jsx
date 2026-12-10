@@ -157,6 +157,31 @@ export default function GeoExplorer({ accessToken }) {
     applyStyle();
   }, [mapTheme]);
 
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    const applyNdviOverlay = () => {
+      if (map.getLayer("ndvi-preview-layer")) map.removeLayer("ndvi-preview-layer");
+      if (map.getSource("ndvi-preview")) map.removeSource("ndvi-preview");
+      if (!ndviResult?.previewPngBase64 || !Array.isArray(ndviResult.previewCoordinates)) return;
+      map.addSource("ndvi-preview", {
+        type: "image",
+        url: `data:image/png;base64,${ndviResult.previewPngBase64}`,
+        coordinates: ndviResult.previewCoordinates
+      });
+      map.addLayer({
+        id: "ndvi-preview-layer",
+        type: "raster",
+        source: "ndvi-preview",
+        paint: { "raster-opacity": 0.78, "raster-fade-duration": 0 }
+      });
+    };
+    if (map.isStyleLoaded()) applyNdviOverlay();
+    else map.once("style.load", applyNdviOverlay);
+    return undefined;
+  }, [ndviResult, mapTheme]);
+
   async function handleCreateProject(event) {
     event.preventDefault();
     if (projectName.trim().length < 2) return;
@@ -338,6 +363,7 @@ export default function GeoExplorer({ accessToken }) {
             <span className="panel-kicker">PROJECT LAYERS</span>
             <div className="layer-row"><i className="layer-swatch saved" /><span>Saved regions</span><strong>{regions.length}</strong></div>
             <div className="layer-row"><i className="layer-swatch draft" /><span>Draft boundary</span><strong>{draftCount ? "Active" : "—"}</strong></div>
+            <div className="layer-row"><i className="layer-swatch ndvi" /><span>NDVI overlay</span><strong>{ndviResult ? "Active" : "—"}</strong></div>
           </div>
           <div className="map-side-section saved-region-list">
             <span className="panel-kicker">SAVED REGIONS</span>
@@ -407,9 +433,20 @@ export default function GeoExplorer({ accessToken }) {
           <div><span>MEAN</span><strong>{ndviResult.mean}</strong></div>
           <div><span>MEDIAN</span><strong>{ndviResult.median}</strong></div>
           <div><span>VALID PIXELS</span><strong>{Number(ndviResult.validPixelCount).toLocaleString()}</strong></div>
+          <div><span>VALID AREA PIXELS</span><strong>{ndviResult.validPixelPercentage}%</strong></div>
+          <div><span>SCL MASKED</span><strong>{Number(ndviResult.cloudAndQualityMaskedPixelCount).toLocaleString()}</strong></div>
+        </div>
+        <div className="ndvi-classification">
+          <strong>NDVI classes</strong>
+          {ndviResult.classification?.map((item) => <div className="ndvi-class-row" key={item.key}>
+            <span className="ndvi-class-swatch" style={{ backgroundColor: item.color }} />
+            <span>{item.label}</span>
+            <strong>{item.percentage}%</strong>
+            <small>{Number(item.pixelCount).toLocaleString()} px</small>
+          </div>)}
         </div>
         {ndviResult.previewPngBase64 && <img className="ndvi-preview-image" src={`data:image/png;base64,${ndviResult.previewPngBase64}`} alt="NDVI preview clipped to the selected region" />}
-        <p className="satellite-disclaimer">Exploratory preview only. Cloud and shadow masking is not included; review the processing limitations before interpreting values.</p>
+        <p className="satellite-disclaimer">Exploratory preview with SCL-based quality masking. Some cloud/shadow classification errors may remain; class thresholds are indicative and vary with location, season and land cover.</p>
       </section>}
       <p className="satellite-disclaimer">Scene metadata, NDVI statistics and a clipped preview are available. Analysis rasters are not yet persisted; cloud and shadow masking is not included.</p>
     </section>
