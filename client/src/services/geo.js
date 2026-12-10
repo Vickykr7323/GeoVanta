@@ -24,5 +24,7 @@ export const geoApi = {
   measureArea: (token, projectId, geometry) => request(`/projects/${projectId}/spatial/measure-area`, token, { method: "POST", body: JSON.stringify({ geometry }) }),
   nearestObservations: (token, projectId, longitude, latitude) => request(`/projects/${projectId}/spatial/nearest-observations?lng=${longitude}&lat=${latitude}`, token),
   searchSatelliteScenes: (token, projectId, params) => { const query = new URLSearchParams(params).toString(); return request(`/projects/${projectId}/satellite/scenes?${query}`, token); },
-  createNdviPreview: (token, projectId, body) => request(`/projects/${projectId}/satellite/ndvi`, token, { method: "POST", body: JSON.stringify(body) })
+  createNdviPreview: (token, projectId, body) => request(`/projects/${projectId}/satellite/ndvi`, token, { method: "POST", body: JSON.stringify(body) }),
+  listSatelliteAnalyses: (token, projectId, params = {}) => { const query = new URLSearchParams(params).toString(); return request(`/projects/${projectId}/satellite/analyses${query ? `?${query}` : ""}`, token); },
+  getSatelliteAnalysis: (token, projectId, analysisId) => request(`/projects/${projectId}/satellite/analyses/${analysisId}`, token)
 };
