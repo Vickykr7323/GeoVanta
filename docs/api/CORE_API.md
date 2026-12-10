@@ -234,6 +234,17 @@ Requires a bearer access token and a JSON body:
 }
 ```
 
-The authenticated API verifies project and region ownership, retrieves the scene from the fixed Sentinel-2 L2A catalog, validates the red and NIR asset origins, and calls the private AI Engine. The browser never supplies raster asset URLs. The response contains NDVI minimum, maximum, mean, median, valid-pixel count and a Base64 PNG preview.
+The authenticated API verifies project and region ownership, retrieves the scene from the fixed Sentinel-2 L2A catalog, validates the red, NIR and SCL asset origins, and calls the private AI Engine. The browser never supplies raster asset URLs. The processor applies SCL quality masking and returns NDVI statistics, indicative class percentages, preview coordinates and a Base64 PNG preview. Successful results are saved as a project-scoped `SatelliteAnalysis` record and the response includes its `analysisId`.
 
-Configure `AI_ENGINE_URL` and the same `GEOVANTA_INTERNAL_API_KEY` in the Express and Python service environments. Keep the Python service private. Processing is subject to preview size limits and currently does not apply cloud/shadow masks or persist an analysis raster.
+Configure `AI_ENGINE_URL` and the same `GEOVANTA_INTERNAL_API_KEY` in the Express and Python service environments. Keep the Python service private. Results retain summary statistics, source/algorithm provenance and a small PNG preview; full-resolution GeoTIFF outputs are not yet stored.
+
+## Persistent satellite analysis history
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /projects/:projectId/satellite/analyses?regionId=:regionId&limit=20 | List recent saved analyses for a project, optionally filtered by region |
+| GET | /projects/:projectId/satellite/analyses/:analysisId | Retrieve a saved analysis including its preview |
+
+Both endpoints require a bearer access token and verify the authenticated user's ownership of the project and analysis. History is sorted newest first and capped at 50 records per request. The list response omits the Base64 preview to keep responses small; the detail endpoint returns it for rendering.
+
+Each record stores the project and region references, scene ID/date, catalog collection, cloud cover and platform metadata, source asset keys/host, algorithm version and SCL mask classes, NDVI summary statistics, class percentages, preview coordinates and generated preview. Deleting a project or region also deletes its associated satellite analysis records.
