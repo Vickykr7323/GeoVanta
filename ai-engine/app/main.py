@@ -11,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 from pydantic import BaseModel, Field
+from rasterio.features import geometry_window
 from rasterio.mask import mask
 from rasterio.warp import transform_geom
 from shapely.geometry import shape
@@ -107,9 +108,13 @@ def read_clipped_band(url: str, geometry: dict):
         if dataset.crs is None:
             raise HTTPException(status_code=422, detail="Raster asset has no coordinate reference system.")
         projected_geometry = transform_geom("EPSG:4326", dataset.crs, geometry, precision=6)
-        data, transform = mask(dataset, [projected_geometry], crop=True, filled=False, indexes=1)
-        if data.shape[0] * data.shape[1] > MAX_PIXELS:
+        # Estimate the crop window before reading pixels to enforce the memory cap early.
+        window = geometry_window(dataset, [projected_geometry]).round_offsets().round_lengths()
+        if window.width <= 0 or window.height <= 0:
+            raise HTTPException(status_code=422, detail="The selected region does not overlap this raster asset.")
+        if window.width * window.height > MAX_PIXELS:
             raise HTTPException(status_code=413, detail="Selected region is too large for an interactive preview.")
+        data, transform = mask(dataset, [projected_geometry], crop=True, filled=False, indexes=1)
         values = np.asarray(data, dtype=np.float32)
         scale = float(dataset.scales[0]) if dataset.scales else 1.0
         offset = float(dataset.offsets[0]) if dataset.offsets else 0.0
