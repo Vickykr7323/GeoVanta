@@ -1,5 +1,6 @@
 # GeoVanta production topology for Render.
-# Set MONGODB_URI in the Render Dashboard to a MongoDB Atlas connection string.
+# MongoDB Atlas remains an external dependency; provide MONGODB_URI privately
+# in the Render Dashboard when the Blueprint is first created.
 services:
   - type: web
     name: geovanta-api
@@ -20,15 +21,18 @@ services:
       - key: JWT_REFRESH_SECRET
         generateValue: true
       - key: CLIENT_ORIGIN
-        value: https://geovanta-web.onrender.com
-      - key: AI_ENGINE_URL
         fromService:
           type: web
+          name: geovanta-web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AI_ENGINE_URL
+        fromService:
+          type: pserv
           name: geovanta-ai
           property: hostport
       - fromGroup: geovanta-internal
 
-  - type: web
+  - type: pserv
     name: geovanta-ai
     runtime: python
     plan: 1c-2g
@@ -36,7 +40,6 @@ services:
     rootDir: ai-engine
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
     envVars:
       - fromGroup: geovanta-internal
 
