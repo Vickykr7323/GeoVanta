@@ -55,3 +55,38 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -r requirements.txt
       - run: python -m compileall -q app
+  render-blueprint:
+    name: Validate Render Blueprint structure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --quiet PyYAML
+      - name: Validate service wiring and deployment safeguards
+        run: |
+          python - <<'PY'
+          import yaml
+
+          with open("render.yaml", encoding="utf-8") as file:
+              blueprint = yaml.safe_load(file)
+
+          services = {service["name"]: service for service in blueprint["services"]}
+          assert set(services) == {"geovanta-api", "geovanta-ai", "geovanta-web"}
+
+          api = services["geovanta-api"]
+          ai = services["geovanta-ai"]
+          web = services["geovanta-web"]
+
+          assert api["healthCheckPath"] == "/api/v1/health"
+          assert api["autoDeployTrigger"] == "checksPass"
+          assert api["envVars"][4]["fromService"]["name"] == "geovanta-ai"
+          assert api["envVars"][4]["fromService"]["type"] == "pserv"
+          assert ai["type"] == "pserv"
+          assert ai["healthCheckPath"] == "/health"
+          assert web["runtime"] == "static"
+          assert web["autoDeployTrigger"] == "checksPass"
+          assert any(route.get("type") == "rewrite" and route.get("destination") == "/index.html" for route in web.get("routes", []))
+          print("Render Blueprint structure and service wiring are valid.")
+          PY
