@@ -4,11 +4,14 @@ import { getDatabaseState } from "../config/database.js";
 const router = Router();
 
 router.get("/", (_req, res) => {
-  res.status(200).json({
-    success: true,
+  const database = getDatabaseState();
+  const healthy = database === "connected";
+
+  res.status(healthy ? 200 : 503).json({
+    success: healthy,
     service: "geovanta-api",
-    status: "ok",
-    database: getDatabaseState(),
+    status: healthy ? "ok" : "degraded",
+    database,
     timestamp: new Date().toISOString()
   });
 });
