@@ -81,8 +81,9 @@ jobs:
 
           assert api["healthCheckPath"] == "/api/v1/health"
           assert api["autoDeployTrigger"] == "checksPass"
-          assert api["envVars"][4]["fromService"]["name"] == "geovanta-ai"
-          assert api["envVars"][4]["fromService"]["type"] == "pserv"
+          api_ai = next(item for item in api["envVars"] if item.get("key") == "AI_ENGINE_URL")
+          assert api_ai["fromService"]["name"] == "geovanta-ai"
+          assert api_ai["fromService"]["type"] == "pserv"
           assert ai["type"] == "pserv"
           assert ai["healthCheckPath"] == "/health"
           assert web["runtime"] == "static"
